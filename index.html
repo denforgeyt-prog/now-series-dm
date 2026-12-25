@@ -1,253 +1,547 @@
-
 <!DOCTYPE html>
 <html lang="it">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#09090d">
-<title>NOW SERIES DM</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Now Series">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Now Series TV DM</title>
 <style>
-:root {
-  --bg:#09090d;
-  --panel:#171620;
-  --purple:#a879ff;
-  --muted:#aaa4b5;
-  --white:#faf8ff;
-}
-* {box-sizing:border-box}
-body {
-  margin:0;background:var(--bg);color:var(--white);
-  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;
-}
-header {
-  padding:24px 20px 14px;display:flex;
-  align-items:center;justify-content:space-between;
-}
-.logo {font-size:21px;font-weight:850;letter-spacing:-.8px}
-.logo span {color:var(--purple)}
-.profile {
-  width:39px;height:39px;border-radius:50%;
-  background:linear-gradient(135deg,#bd9aff,#6032ad);
-  display:grid;place-items:center;font-weight:800;
-}
-main {padding:8px 18px 110px;max-width:900px;margin:auto}
-.eyebrow {
-  color:var(--purple);font-size:11px;
-  font-weight:800;letter-spacing:2px;
-}
-h1 {font-size:32px;letter-spacing:-1.3px;margin:8px 0}
-.subtitle {color:var(--muted);font-size:14px}
-.search {
-  width:100%;margin-top:22px;padding:16px;
-  border-radius:16px;border:1px solid #302b3b;
-  background:#171620;color:white;font-size:15px;outline:none;
-}
-.search:focus {border-color:var(--purple)}
-.hero {
-  margin-top:20px;min-height:440px;border-radius:28px;
-  overflow:hidden;position:relative;
-  background:
-  linear-gradient(0deg,#09090d 2%,#09090ddc 40%,transparent 100%),
-  radial-gradient(ellipse at 70% 20%,#8556bd,#30213f 48%,#15131e 85%);
-  display:flex;align-items:flex-end;padding:23px;
-  box-shadow:0 20px 60px #0009;
-}
-.hero:after {
-  content:"";position:absolute;inset:0;
-  background:radial-gradient(circle at 75% 30%,#d8baff35,transparent 36%);
-}
-.hero-content {position:relative;z-index:1}
-.tag {
-  display:inline-block;background:#a879ff25;
-  border:1px solid #a879ff66;color:#decaff;
-  padding:8px 12px;border-radius:30px;
-  font-size:11px;font-weight:800;
-}
-.hero h2 {font-size:39px;line-height:1;margin:16px 0 10px;letter-spacing:-1.7px}
-.description {color:#d5d0df;font-size:14px;line-height:1.55}
-.meta {color:#bcb4ca;font-size:12px;margin:14px 0}
-.actions {display:flex;gap:9px;flex-wrap:wrap}
-button {
-  border:0;border-radius:14px;padding:13px 16px;
-  font-size:13px;font-weight:750;cursor:pointer;
-  color:white;background:#302b3b;
-}
-button.primary {background:var(--purple);color:#160d25}
-button:active {transform:scale(.97)}
-.section-head {
-  display:flex;justify-content:space-between;
-  align-items:center;margin:30px 0 14px;
-}
-.section-head h3 {font-size:20px;margin:0}
-.section-head span {font-size:12px;color:var(--muted)}
-.grid {
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:13px;
-}
-.card {
-  background:var(--panel);border:1px solid #2d2937;
-  border-radius:20px;overflow:hidden;
-}
-.poster {
-  height:175px;padding:13px;display:flex;
-  align-items:flex-end;
-  background:linear-gradient(145deg,#67458c,#211b2c 80%);
-}
-.poster strong {font-size:20px;line-height:1.05}
-.card-info {padding:12px}
-.card-info b {font-size:14px}
-.card-info p {font-size:11px;color:var(--muted);margin:7px 0 11px}
-.card-info button {width:100%;padding:10px;font-size:11px}
-.bottom {
-  position:fixed;bottom:0;left:0;right:0;
-  padding:13px 10px calc(13px + env(safe-area-inset-bottom));
-  background:#111018ed;backdrop-filter:blur(20px);
-  border-top:1px solid #ffffff12;
-  display:flex;justify-content:space-around;z-index:3;
-}
-.bottom button {background:none;color:#aaa4b5;padding:7px;font-size:11px}
-.bottom button.active {color:var(--purple)}
-#library {color:#c6bed2;font-size:13px;line-height:2}
-@media(min-width:650px) {
-  .grid {grid-template-columns:repeat(3,1fr)}
-  .hero {min-height:500px}
-}
+:root{--card:#151517;--glass:rgba(34,34,38,.72);--line:rgba(255,255,255,.1);--text:#f5f5f7;--muted:#98989f;--accent:#bf8cff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#000;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+main{max-width:860px;margin:auto;padding:0 18px}
+header{max-width:860px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 18px 6px;display:flex;justify-content:space-between;align-items:center}
+.logo{font-weight:800;letter-spacing:-.4px;font-size:18px}.logo span{color:var(--accent)}
+.icon{width:36px;height:36px;border-radius:50%;background:var(--card);font-size:17px}
+h1{font-size:34px;letter-spacing:-1px;margin:14px 0}
+h2{font-size:27px;letter-spacing:-.7px;margin:16px 0 6px}
+h3{font-size:19px;margin:28px 0 12px}
+.muted{color:var(--muted);font-size:13px;line-height:1.5}
+.btn{background:#262629;border-radius:14px;padding:14px 16px;font-weight:600;font-size:15px}
+.btn.primary{background:var(--text);color:#000}
+.btn.accent{background:var(--accent);color:#14061f}
+.btn:active,.card:active{transform:scale(.97)}
+.row{display:flex;gap:10px;margin:12px 0}.row .btn{flex:1}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.card{cursor:pointer;transition:transform .15s;min-width:0}
+.poster{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:14px;background:var(--card);display:block}
+.card b{display:block;font-size:13px;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card small{color:var(--muted);font-size:12px}
+.stars{color:var(--accent)}
+.rate{display:flex;justify-content:center;gap:8px;margin:10px 0}
+.rate button{font-size:38px;color:#45454b}.rate button.on{color:var(--accent)}
+.page{display:none}.page.active{display:block}
+.seg{display:flex;background:var(--card);border-radius:12px;padding:3px;margin:12px 0}
+.seg button{flex:1;padding:9px;border-radius:10px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button.on{background:#38383c;color:#fff}
+input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px;outline:none;font-size:16px;margin:5px 0}
+.wheel{margin:8px auto;max-width:290px;text-align:center}
+.wheel img{box-shadow:0 20px 60px #7a3cc055;border-radius:24px}
+.wheel.spin img{filter:blur(1.5px);transform:scale(.97)}
+.spinbtn{width:100%;margin-top:16px;border-radius:30px}
+.sheet{position:fixed;inset:0;background:#000;z-index:20;overflow:auto;display:none;padding:calc(14px + env(safe-area-inset-top)) 18px 60px}
+.sheet.show{display:block}
+.wrap{max-width:760px;margin:auto}
+.video{width:100%;aspect-ratio:16/9;border:0;border-radius:16px;background:var(--card);display:block}
+.gallery{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:14px 0}
+.gallery img{width:82%;border-radius:16px;scroll-snap-align:center;aspect-ratio:16/9;object-fit:cover}
+.scores{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.score{background:var(--card);border-radius:16px;padding:14px 6px;text-align:center}
+.score b{display:block;font-size:21px}.score small{color:var(--muted);font-size:11px}
+.tag{display:inline-block;background:#262629;border-radius:20px;padding:5px 10px;font-size:12px;margin:0 5px 5px 0}
+.item{display:flex;gap:13px;align-items:center;background:var(--card);border-radius:16px;padding:10px;margin-bottom:10px;cursor:pointer}
+.item img{width:58px;border-radius:9px;aspect-ratio:2/3;object-fit:cover}
+.item div{flex:1;min-width:0}
+nav{position:fixed;z-index:10;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:520px;margin:auto;display:flex;background:var(--glass);border:1px solid var(--line);border-radius:28px;backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);padding:8px 4px}
+nav button{flex:1;font-size:10px;font-weight:600;color:var(--muted)}
+nav button span{display:block;font-size:20px;line-height:1.3}
+nav button.on{color:var(--accent)}
+#toast{position:fixed;z-index:40;left:20px;right:20px;bottom:110px;max-width:420px;margin:auto;background:#333338;border-radius:14px;padding:13px;text-align:center;font-size:14px;display:none}
+footer{text-align:center;color:#66666d;font-size:11px;line-height:1.7;margin:40px 0 10px}
 </style>
 </head>
 <body>
 <header>
-  <div class="logo">NOW SERIES <span>DM</span></div>
-  <div class="profile">DM</div>
+  <div class="logo">Now Series TV <span>DM</span></div>
+  <button class="icon" data-act="settings" aria-label="Impostazioni">⚙︎</button>
 </header>
 
 <main>
-  <div class="eyebrow">IL TUO PROSSIMO BINGE-WATCH</div>
-  <h1>La tua prossima<br>ossessione.</h1>
-  <div class="subtitle">Serie selezionate in base ai tuoi gusti.</div>
-
-  <input class="search" id="search" placeholder="⌕  Cerca una serie..." oninput="render()">
-
-  <section class="hero">
-    <div class="hero-content">
-      <span class="tag">✦ CONSIGLIATA PER TE</span>
-      <h2 id="heroTitle">THE AMERICANS</h2>
-      <div class="description" id="heroDesc"></div>
-      <div class="meta" id="heroMeta"></div>
-      <div class="actions">
-        <button class="primary" onclick="trailer()">▶ Trailer</button>
-        <button onclick="like()">♥ Mi piace</button>
-        <button onclick="seen()">✓ Già vista</button>
-        <button onclick="skip()">✕ Scarta</button>
-        <button onclick="choose()">↻ Un'altra</button>
-      </div>
-      <p id="counter" style="font-size:11px;color:#aaa"></p>
-    </div>
+  <section class="page active" id="home">
+    <h1>Cosa guardiamo?</h1>
+    <div id="roulette"></div>
   </section>
-
-  <div class="section-head">
-    <h3>Da scoprire</h3><span>Selezione personale</span>
-  </div>
-  <div class="grid" id="grid"></div>
-
-  <div class="section-head"><h3>La mia libreria</h3></div>
-  <div class="actions">
-    <button onclick="showList('likes')">♥ Preferite</button>
-    <button onclick="showList('seen')">✓ Già viste</button>
-    <button onclick="showList('skip')">✕ Scartate</button>
-  </div>
-  <div id="library" style="margin-top:15px"></div>
+  <section class="page" id="catalog">
+    <h1>Catalogo</h1>
+    <input id="q" type="search" placeholder="Cerca una serie">
+    <div class="seg" data-seg="catalog"></div>
+    <div class="grid" id="catGrid"></div>
+    <div class="row"><button class="btn" id="catMore" data-act="moreCat">Carica altre</button></div>
+  </section>
+  <section class="page" id="top">
+    <h1>Classifiche</h1>
+    <div class="seg" data-seg="top"></div>
+    <p class="muted">Le serie più apprezzate, con i voti IMDb e Rotten Tomatoes.</p>
+    <div id="topList"></div>
+    <div class="row"><button class="btn" id="topMore" data-act="moreTop">Carica altre</button></div>
+  </section>
+  <section class="page" id="seen">
+    <h1>Già viste</h1>
+    <p class="muted">Dal tuo voto più alto al più basso.</p>
+    <div id="seenList"></div>
+  </section>
+  <section class="page" id="trash">
+    <h1>Scartate</h1>
+    <p class="muted">Hai 24 ore per recuperarle. Poi spariscono da qui e non ti verranno più proposte.</p>
+    <div id="trashList"></div>
+  </section>
+  <footer>
+    Now Series TV DM<br><b>CEO: Denis Maggiora</b><br>
+    Dati e immagini: TMDB. Disponibilità streaming: JustWatch. Voti: IMDb e Rotten Tomatoes tramite OMDb.<br>
+    Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.
+  </footer>
 </main>
 
-<nav class="bottom">
-  <button class="active" onclick="window.scrollTo({top:0,behavior:'smooth'})">⌂<br>Home</button>
-  <button onclick="document.getElementById('search').focus()">⌕<br>Cerca</button>
-  <button onclick="showList('likes')">♥<br>Preferite</button>
-  <button onclick="showList('seen')">▣<br>Libreria</button>
+<nav>
+  <button class="on" data-page="home"><span>◎</span>Roulette</button>
+  <button data-page="catalog"><span>⌕</span>Catalogo</button>
+  <button data-page="top"><span>★</span>Classifiche</button>
+  <button data-page="seen"><span>✓</span>Viste</button>
+  <button data-page="trash"><span>⌫</span>Scartate</button>
 </nav>
+<div class="sheet" id="sheet"><div class="wrap" id="sheetBody"></div></div>
+<div id="toast"></div>
 
 <script>
-const shows = [
- {title:"The Americans",genre:"Thriller · Spionaggio",platform:"Disney+",desc:"Due spie sovietiche vivono sotto copertura negli Stati Uniti. Segreti, tensione e una doppia vita pericolosa."},
- {title:"Snowfall",genre:"Crime · Drammatico",platform:"Disney+",desc:"L'ascesa del traffico di droga a Los Angeles e le vite che ne vengono travolte."},
- {title:"Mindhunter",genre:"Crime · Psicologico",platform:"Netflix",desc:"Due agenti dell'FBI studiano la mente dei serial killer per capire come anticipare i loro crimini."},
- {title:"Sons of Anarchy",genre:"Crime · Azione",platform:"Disney+",desc:"Un club motociclistico, legami familiari e un mondo criminale pieno di conflitti."},
- {title:"The Shield",genre:"Crime · Poliziesco",platform:"Disney+",desc:"Una squadra di poliziotti combatte il crimine oltrepassando continuamente il confine della legalità."},
- {title:"Top Boy",genre:"Crime · Drammatico",platform:"Netflix",desc:"La lotta per il controllo delle strade di Londra, tra ambizione, lealtà e tradimenti."},
- {title:"Bodyguard",genre:"Thriller · Politico",platform:"Netflix",desc:"Un veterano viene incaricato di proteggere una politica. Un incarico pieno di tensione."},
- {title:"The Fall",genre:"Thriller · Crime",platform:"Netflix",desc:"Una detective affronta una caccia psicologica a un assassino che conduce una doppia vita."}
-];
+"use strict";
+// Facoltativo: chiavi fisse. Se restano vuote, l'app le chiede nelle Impostazioni.
+const CONFIG = { tmdb: "", omdb: "", youtube: "" };
 
-const watched = new Set(["Breaking Bad","Better Call Saul","Dexter","Game of Thrones","You","The Boys","The Walking Dead","Loki","Prison Break","Lost","From","Hannibal","Ozark","Narcos","Banshee","Dark"]);
-const rejected = new Set(["Suburra","Lupin","Mr. Robot","Peaky Blinders","Stranger Things","Friends"]);
-const likes = new Set();
-let current = 0;
-let trailerUrl = "";
+const STORE = "nowSeriesTVDM.v2";
+const DAY = 24 * 60 * 60 * 1000;
+const PROVIDERS = { all: "8|337", netflix: "8", disney: "337" };
+const NOIMG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#151517"/><text x="100" y="155" fill="#777" font-size="16" text-anchor="middle" font-family="sans-serif">Now Series</text></svg>');
 
-function available(){
- return shows.filter(s=>!watched.has(s.title)&&!rejected.has(s.title));
+let db = { seen: {}, trash: {}, blocked: {}, keys: {} };
+try { db = Object.assign(db, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) {}
+
+const $ = id => document.getElementById(id);
+const key = k => CONFIG[k] || db.keys[k] || "";
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const img = (p, w = "w342") => p ? "https://image.tmdb.org/t/p/" + w + p : NOIMG;
+const stars = n => n ? "★".repeat(n) + "☆".repeat(5 - n) : "Da votare";
+const excluded = id => !!(db.blocked[id] || db.seen[id]);
+
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(db)); }
+  catch (e) { toast("Impossibile salvare: memoria del browser non disponibile."); }
 }
-function choose(){
- const list=available();
- if(!list.length){
-  document.getElementById("heroTitle").textContent="Hai visto tutto!";
-  document.getElementById("heroDesc").textContent="Torna presto per nuove scoperte.";
-  return;
- }
- current=Math.floor(Math.random()*list.length);
- updateHero();
+let toastTimer;
+function toast(t) {
+  $("toast").textContent = t; $("toast").style.display = "block";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").style.display = "none", 3000);
 }
-function updateHero(){
- const list=available();
- const s=list[current % list.length];
- if(!s)return;
- document.getElementById("heroTitle").textContent=s.title;
- document.getElementById("heroDesc").textContent=s.desc;
- document.getElementById("heroMeta").textContent=s.genre+" · "+s.platform;
- document.getElementById("counter").textContent=list.length+" serie ancora da scoprire";
+
+/* ---------- API ---------- */
+const cache = new Map();
+async function tmdb(path, params = {}) {
+  const u = new URL("https://api.themoviedb.org/3" + path);
+  Object.entries({ language: "it-IT", ...params }).forEach(([k, v]) => u.searchParams.set(k, v));
+  const k = key("tmdb"), opt = {};
+  if (k.startsWith("eyJ")) opt.headers = { Authorization: "Bearer " + k };
+  else u.searchParams.set("api_key", k);
+  if (cache.has(u.href)) return cache.get(u.href);
+  const r = await fetch(u, opt);
+  if (!r.ok) throw new Error(r.status === 401 ? "Chiave TMDB non valida." : "TMDB non risponde (" + r.status + ").");
+  const j = await r.json(); cache.set(u.href, j); return j;
 }
-function like(){
- const s=available()[current];
- if(!s)return;
- likes.add(s.title);choose();render();
+const discover = (filter, page, extra = {}) => tmdb("/discover/tv", {
+  watch_region: "IT", with_watch_providers: PROVIDERS[filter],
+  with_watch_monetization_types: "flatrate", sort_by: "popularity.desc", page, ...extra
+});
+function platforms(providers) {
+  const names = (providers?.results?.IT?.flatrate || []).map(p => p.provider_name.toLowerCase());
+  const out = [];
+  if (names.some(n => n.includes("netflix"))) out.push("Netflix");
+  if (names.some(n => n.includes("disney"))) out.push("Disney+");
+  return out;
 }
-function seen(){
- const s=available()[current];
- if(!s)return;
- watched.add(s.title);choose();render();
+async function omdb(imdbId) {
+  const none = { imdb: "n/d", rt: "n/d" };
+  if (!imdbId || !key("omdb")) return none;
+  const ck = "omdb:" + imdbId;
+  if (cache.has(ck)) return cache.get(ck);
+  try {
+    const j = await (await fetch("https://www.omdbapi.com/?apikey=" + encodeURIComponent(key("omdb")) + "&i=" + imdbId)).json();
+    if (j.Response !== "True") return none;
+    const rt = (j.Ratings || []).find(x => x.Source === "Rotten Tomatoes");
+    const out = { imdb: j.imdbRating && j.imdbRating !== "N/A" ? j.imdbRating : "n/d", rt: rt ? rt.Value : "n/d" };
+    cache.set(ck, out); return out;
+  } catch (e) { return none; }
 }
-function skip(){
- const s=available()[current];
- if(!s)return;
- rejected.add(s.title);choose();render();
+
+/* ---------- Trailer: prima italiano, poi inglese ---------- */
+function fromTmdb(videos, lang) {
+  return videos.filter(v => v.site === "YouTube" && v.iso_639_1 === lang && ["Trailer", "Teaser"].includes(v.type))
+    .sort((a, b) => (b.type === "Trailer") - (a.type === "Trailer") || b.official - a.official)[0]?.key;
 }
-function trailerFor(title){
- return "https://www.youtube.com/results?search_query="+encodeURIComponent(title+" trailer italiano");
+async function fromYouTube(name, italian) {
+  if (!key("youtube")) return null;
+  const u = new URL("https://www.googleapis.com/youtube/v3/search");
+  Object.entries({ part: "snippet", type: "video", videoEmbeddable: "true", maxResults: 8,
+    q: name + (italian ? " serie trailer italiano" : " series official trailer"), key: key("youtube") })
+    .forEach(([k, v]) => u.searchParams.set(k, v));
+  try {
+    const j = await (await fetch(u)).json();
+    const clean = s => s.toLowerCase().replace(/&#39;|&amp;|&quot;/g, "").replace(/[^\p{L}\p{N}]/gu, "");
+    const hit = (j.items || []).find(i => {
+      const t = i.snippet.title;
+      return clean(t).includes(clean(name)) && /trailer|teaser/i.test(t) && (!italian || /\bita\b|italian/i.test(t));
+    });
+    return hit?.id.videoId || null;
+  } catch (e) { return null; }
 }
-function trailer(){
- const s=available()[current];
- if(s)window.open(trailerFor(s.title),"_blank");
+async function findTrailer(show) {
+  const v = show.videos?.results || [];
+  let k = fromTmdb(v, "it") || await fromYouTube(show.name, true);
+  if (k) return { key: k, lang: "Italiano" };
+  k = fromTmdb(v, "en") || await fromYouTube(show.name, false) || (show.original_name !== show.name && await fromYouTube(show.original_name, false));
+  if (k) return { key: k, lang: "Inglese" };
+  k = v.find(x => x.site === "YouTube")?.key;
+  return k ? { key: k, lang: "Video disponibile" } : null;
 }
-function render(){
- const q=document.getElementById("search").value.toLowerCase();
- const list=available().filter(s=>s.title.toLowerCase().includes(q));
- document.getElementById("grid").innerHTML=list.map(s=>`
- <div class="card">
-  <div class="poster"><strong>${s.title}</strong></div>
-  <div class="card-info">
-   <b>${s.title}</b>
-   <p>${s.genre} · ${s.platform}</p>
-   <button onclick="window.open('${trailerFor(s.title)}','_blank')">Trailer ↗</button>
-  </div>
- </div>`).join("");
+
+/* ---------- Scheda serie ---------- */
+async function details(id) {
+  const s = await tmdb("/tv/" + id, {
+    append_to_response: "external_ids,videos,images,watch/providers",
+    include_video_language: "it,en,null", include_image_language: "it,en,null"
+  });
+  if (!s.overview) s.overview = (await tmdb("/tv/" + id, { language: "en-US" })).overview;
+  return s;
 }
-function showList(type){
- const set=type==="likes"?likes:type==="seen"?watched:rejected;
- const names=[...set];
- document.getElementById("library").textContent=names.length?names.join(" · "):"La tua lista è ancora vuota.";
- document.getElementById("library").scrollIntoView({behavior:"smooth",block:"center"});
+const slim = s => ({ id: s.id, name: s.name, poster: s.poster_path,
+  genres: (s.genres || []).map(g => g.id), year: (s.first_air_date || "").slice(0, 4) });
+
+let current = null, openToken = 0;
+async function openShow(id) {
+  const token = ++openToken;
+  $("sheet").classList.add("show"); $("sheet").scrollTop = 0;
+  $("sheetBody").innerHTML = '<button class="btn" data-act="close">‹ Indietro</button><p class="muted">Carico la serie…</p>';
+  try {
+    const s = await details(id);
+    const [scores, trailer] = await Promise.all([omdb(s.external_ids?.imdb_id), findTrailer(s)]);
+    if (token !== openToken) return;
+    current = s;
+    const shots = (s.images?.backdrops || []).slice(0, 5);
+    const where = platforms(s["watch/providers"]);
+    $("sheetBody").innerHTML = `
+      <button class="btn" data-act="close">‹ Indietro</button>
+      <h2>${esc(s.name)}</h2>
+      <p class="muted">${esc((s.first_air_date || "").slice(0, 4))} · ${s.number_of_seasons || "?"} stagioni · ${esc(where.join(" e ") || "Non disponibile ora su Netflix o Disney+ Italia")}</p>
+      <div>${(s.genres || []).map(g => `<span class="tag">${esc(g.name)}</span>`).join("")}</div>
+      <p style="line-height:1.55">${esc(s.overview || "Trama non disponibile.")}</p>
+      <h3>Trailer</h3>
+      ${trailer ? `<iframe class="video" src="https://www.youtube-nocookie.com/embed/${esc(trailer.key)}?playsinline=1&hl=it" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay;encrypted-media;picture-in-picture" allowfullscreen></iframe><p class="muted">${trailer.lang}</p>`
+        : `<p class="muted">Nessun trailer trovato.${key("youtube") ? "" : " Aggiungi la chiave YouTube nelle Impostazioni per cercarne altri."}</p>`}
+      ${shots.length ? `<h3>Immagini</h3><div class="gallery">${shots.map(i => `<img src="${img(i.file_path, "w780")}" alt="" loading="lazy">`).join("")}</div>` : ""}
+      <h3>Voti del pubblico e della critica</h3>
+      <div class="scores">
+        <div class="score"><b>${esc(scores.imdb)}</b><small>IMDb</small></div>
+        <div class="score"><b>${esc(scores.rt)}</b><small>Rotten Tomatoes</small></div>
+        <div class="score"><b>${s.vote_average ? s.vote_average.toFixed(1) : "n/d"}</b><small>TMDB</small></div>
+      </div>
+      <h3>L'hai già vista? Dai il tuo voto</h3>
+      <div class="rate">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= (db.seen[s.id]?.rating || 0) ? "on" : ""}" data-act="rate" data-n="${n}" aria-label="${n} stelle">★</button>`).join("")}</div>
+      <div class="row">
+        <button class="btn" data-act="discard">Non mi piace</button>
+        <button class="btn accent" data-act="next">Estrai un'altra</button>
+      </div>`;
+  } catch (e) {
+    if (token === openToken) $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Indietro</button><p>${esc(e.message)}</p>`;
+  }
 }
-choose();
-render();
+function closeSheet() { openToken++; $("sheet").classList.remove("show"); $("sheetBody").innerHTML = ""; }
+
+/* ---------- Roulette con gusti personali ---------- */
+function taste() {
+  const w = {};
+  Object.values(db.seen).forEach(s => s.rating && s.genres.forEach(g => w[g] = (w[g] || 0) + (s.rating - 3)));
+  Object.values(db.trash).forEach(s => s.genres.forEach(g => w[g] = (w[g] || 0) - .5));
+  return w;
+}
+let picked = null, spinning = false, totalPages = 0;
+const shownNow = new Set();
+
+async function candidates() {
+  if (!totalPages) totalPages = Math.min((await discover("all", 1)).total_pages, 500);
+  // due pagine popolari e una da tutto il catalogo
+  const top = Math.min(totalPages, 15);
+  const pages = [1 + Math.random() * top, 1 + Math.random() * top, 1 + Math.random() * totalPages].map(Math.floor);
+  const lists = await Promise.all(pages.map(p => discover("all", p)));
+  let out = lists.flatMap(l => l.results);
+  const loved = Object.values(db.seen).filter(s => s.rating >= 4);
+  if (loved.length) {
+    const l = loved[Math.floor(Math.random() * loved.length)];
+    const rec = await tmdb("/tv/" + l.id + "/recommendations");
+    out = out.concat(rec.results.map(r => ({ ...r, because: l.name })));
+  }
+  return out;
+}
+
+async function spin() {
+  if (spinning) return;
+  if (!key("tmdb")) return openSettings();
+  spinning = true; closeSheet(); goPage("home");
+  renderRoulette("Scelgo per te…");
+  try {
+    const w = taste();
+    let pool = (await candidates()).filter(s => !excluded(s.id) && s.poster_path && !(s.genre_ids || []).some(g => g === 10763 || g === 10767));
+    if (pool.some(s => !shownNow.has(s.id))) pool = pool.filter(s => !shownNow.has(s.id));
+    pool = pool.map(s => {
+      const g = s.genre_ids || [];
+      const like = g.reduce((a, x) => a + (w[x] || 0), 0) / (g.length || 1);
+      return { s, score: Math.max(-4, Math.min(4, like)) + (s.because ? 1.5 : 0) + Math.random() * 4 };
+    }).sort((a, b) => b.score - a.score).map(x => x.s);
+
+    let choice = null;
+    for (const s of pool.slice(0, 12)) {
+      const d = await details(s.id);
+      if (platforms(d["watch/providers"]).length) { choice = { d, because: s.because }; break; }
+    }
+    if (!choice) throw new Error("Nessuna nuova serie trovata, riprova.");
+
+    const wheel = document.querySelector(".wheel");
+    wheel.classList.add("spin");
+    for (let i = 0; i < 14 && pool.length; i++) {
+      wheel.querySelector("img").src = img(pool[i % pool.length].poster_path);
+      await new Promise(r => setTimeout(r, 60 + i * 9));
+    }
+    picked = choice; shownNow.add(choice.d.id);
+    spinning = false; renderRoulette();
+  } catch (e) {
+    spinning = false; picked = null; renderRoulette(); toast(e.message);
+  }
+}
+
+function renderRoulette(loading) {
+  if (!key("tmdb")) {
+    $("roulette").innerHTML = `<p class="muted">Per caricare il catalogo serve la tua chiave gratuita TMDB.</p><button class="btn primary spinbtn" data-act="settings">Configura l'app</button>`;
+    return;
+  }
+  if (loading || !picked) {
+    $("roulette").innerHTML = `<div class="wheel"><img class="poster" src="${NOIMG}" alt=""><h2>${esc(loading || "Pronto?")}</h2>
+      ${loading ? "" : '<button class="btn primary spinbtn" data-act="spin">Gira la roulette</button>'}</div>`;
+    return;
+  }
+  const s = picked.d;
+  $("roulette").innerHTML = `
+    <div class="wheel">
+      <img class="poster" src="${img(s.poster_path, "w500")}" alt="${esc(s.name)}" data-id="${s.id}">
+      <h2>${esc(s.name)}</h2>
+      <p class="muted">${esc(platforms(s["watch/providers"]).join(" · "))}${picked.because ? "<br>Perché ti è piaciuta " + esc(picked.because) : ""}</p>
+    </div>
+    <p class="muted" style="text-align:center">${esc((s.overview || "").slice(0, 190))}${(s.overview || "").length > 190 ? "…" : ""}</p>
+    <div class="row"><button class="btn accent" data-id="${s.id}">▶ Trailer e scheda</button></div>
+    <div class="row">
+      <button class="btn" data-act="discardPick">Non mi piace</button>
+      <button class="btn" data-act="seenPick">Già vista</button>
+    </div>
+    <div class="row"><button class="btn primary" data-act="spin">Estrai un'altra serie</button></div>`;
+}
+
+/* ---------- Azioni ---------- */
+function discard(show) {
+  db.blocked[show.id] = 1; delete db.seen[show.id];
+  db.trash[show.id] = { ...slim(show), at: Date.now() };
+  save(); toast("Scartata. Puoi recuperarla entro 24 ore.");
+  document.querySelectorAll(`#catGrid [data-id="${show.id}"], #topList [data-id="${show.id}"]`).forEach(x => x.remove());
+  picked = null; spin(); refreshPage(true);
+}
+function rate(show, n) {
+  db.seen[show.id] = { ...slim(show), rating: n };
+  delete db.blocked[show.id]; delete db.trash[show.id];
+  save(); toast("Salvata: " + stars(n));
+}
+function askRating(show) {
+  openToken++; current = show;
+  $("sheet").classList.add("show");
+  $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Annulla</button>
+    <div style="text-align:center;margin-top:60px"><h2>${esc(show.name)}</h2><p class="muted">Quanto ti è piaciuta?</p></div>
+    <div class="rate">${[1, 2, 3, 4, 5].map(n => `<button data-act="rateNext" data-n="${n}" aria-label="${n} stelle">★</button>`).join("")}</div>`;
+}
+
+/* ---------- Catalogo e classifiche ---------- */
+const lists = {
+  catalog: { filter: "all", page: 0, token: 0 },
+  top: { filter: "all", page: 0, token: 0 }
+};
+const card = s => `<div class="card" data-id="${s.id}"><img class="poster" loading="lazy" src="${img(s.poster_path)}" alt="">
+  <b>${esc(s.name)}</b><small>${esc((s.first_air_date || "").slice(0, 4))}</small></div>`;
+
+async function loadCatalog(reset) {
+  if (!key("tmdb")) return;
+  const st = lists.catalog, token = reset ? ++st.token : st.token;
+  const q = $("q").value.trim();
+  if (reset) { st.page = 0; $("catGrid").innerHTML = ""; }
+  const page = st.page + 1;
+  try {
+    let res, more;
+    if (q.length >= 2) {
+      const j = await tmdb("/search/tv", { query: q, page });
+      const checked = await Promise.all(j.results.map(async s => {
+        const p = platforms(await tmdb("/tv/" + s.id + "/watch/providers"));
+        const ok = st.filter === "all" ? p.length : p.includes(st.filter === "netflix" ? "Netflix" : "Disney+");
+        return ok ? s : null;
+      }));
+      res = checked.filter(Boolean); more = page < j.total_pages;
+    } else {
+      const j = await discover(st.filter, page);
+      res = j.results; more = page < Math.min(j.total_pages, 500);
+    }
+    if (token !== st.token || page !== st.page + 1) return;
+    st.page = page;
+    $("catGrid").insertAdjacentHTML("beforeend", res.filter(s => !db.blocked[s.id]).map(card).join(""));
+    $("catMore").style.display = more ? "" : "none";
+    if (!$("catGrid").children.length && !more) $("catGrid").innerHTML = '<p class="muted">Nessun risultato su Netflix o Disney+ Italia.</p>';
+  } catch (e) { toast(e.message); }
+}
+
+async function loadTop(reset) {
+  if (!key("tmdb")) return;
+  const st = lists.top, token = reset ? ++st.token : st.token;
+  if (reset) { st.page = 0; $("topList").innerHTML = ""; }
+  const page = st.page + 1;
+  try {
+    const j = await discover(st.filter, page, { sort_by: "vote_average.desc", "vote_count.gte": 300 });
+    const rows = await Promise.all(j.results.filter(s => !db.blocked[s.id]).map(async s => {
+      const ext = await tmdb("/tv/" + s.id + "/external_ids");
+      return { s, r: await omdb(ext.imdb_id) };
+    }));
+    if (token !== st.token || page !== st.page + 1) return;
+    st.page = page;
+    rows.sort((a, b) => (parseFloat(b.r.imdb) || 0) - (parseFloat(a.r.imdb) || 0));
+    $("topList").insertAdjacentHTML("beforeend", rows.map(({ s, r }) => `
+      <div class="item" data-id="${s.id}"><img src="${img(s.poster_path, "w185")}" alt="" loading="lazy">
+      <div><b>${esc(s.name)}</b><p class="muted" style="margin:4px 0">IMDb ${esc(r.imdb)} · Rotten Tomatoes ${esc(r.rt)}</p></div></div>`).join(""));
+    $("topMore").style.display = page < j.total_pages ? "" : "none";
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- Viste e scartate ---------- */
+function purge() {
+  let changed = false;
+  for (const [id, s] of Object.entries(db.trash)) if (Date.now() - s.at >= DAY) { delete db.trash[id]; changed = true; }
+  if (changed) save();   // l'id resta in db.blocked: non tornerà più
+}
+function renderSeen() {
+  const all = Object.values(db.seen).sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+  $("seenList").innerHTML = all.map((s, i) => `<div class="item" data-id="${s.id}"><b class="muted">${i + 1}</b>
+    <img src="${img(s.poster, "w185")}" alt=""><div><b>${esc(s.name)}</b><div class="stars">${stars(s.rating)}</div></div></div>`).join("")
+    || '<p class="muted">Ancora nessuna serie vista.</p>';
+}
+function renderTrash() {
+  purge();
+  $("trashList").innerHTML = Object.values(db.trash).sort((a, b) => b.at - a.at).map(s => {
+    const min = Math.ceil((DAY - (Date.now() - s.at)) / 60000);
+    return `<div class="item" data-id="${s.id}"><img src="${img(s.poster, "w185")}" alt=""><div><b>${esc(s.name)}</b>
+      <p class="muted" style="margin:3px 0">Ancora ${Math.floor(min / 60)} h ${min % 60} min</p></div>
+      <button class="btn" data-act="restore" data-rid="${s.id}">Recupera</button></div>`;
+  }).join("") || '<p class="muted">Nessuna serie scartata nelle ultime 24 ore.</p>';
+}
+
+/* ---------- Impostazioni ---------- */
+function openSettings() {
+  openToken++;
+  $("sheet").classList.add("show");
+  $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Indietro</button><h2>Impostazioni</h2>
+    <p class="muted">Le chiavi restano salvate solo in questo browser.</p>
+    ${[["tmdb", "Chiave TMDB (obbligatoria)"], ["omdb", "Chiave OMDb (voti IMDb e Rotten Tomatoes)"], ["youtube", "Chiave YouTube Data API (più trailer in italiano)"]]
+      .map(([k, l]) => `<p class="muted">${l}</p><input id="k_${k}" type="password" autocomplete="off" value="${esc(db.keys[k] || "")}">`).join("")}
+    <div class="row"><button class="btn primary" data-act="saveKeys">Salva</button></div>
+    <h3>Le tue vecchie liste</h3>
+    <p class="muted">Importa le serie che avevi già segnato come viste o scartate nella prima versione.</p>
+    <div class="row"><button class="btn" data-act="importOld">Importa le liste di Denis</button></div>`;
+}
+async function importOld() {
+  if (!key("tmdb")) return toast("Prima salva la chiave TMDB.");
+  const seen = ["Breaking Bad","Better Call Saul","Dexter","Game of Thrones","You","The Boys","The Walking Dead","Loki","Prison Break","Lost","From","Hannibal","Ozark","Narcos","Banshee","Dark"];
+  const no = ["Suburra","Lupin","Mr. Robot","Peaky Blinders","Stranger Things","Friends","The Punisher","House"];
+  toast("Importo…");
+  const find = async name => {
+    const r = (await tmdb("/search/tv", { query: name, language: "en-US" })).results;
+    const exact = r.filter(x => x.name.toLowerCase().includes(name.toLowerCase()) && (x.name.length <= name.length + 16));
+    return (exact.length ? exact : r).sort((a, b) => b.vote_count - a.vote_count)[0];
+  };
+  try {
+    for (const n of seen) {
+      const s = await find(n);
+      if (s && !db.seen[s.id]) db.seen[s.id] = { id: s.id, name: s.name, poster: s.poster_path, genres: s.genre_ids || [], rating: 0 };
+    }
+    for (const n of no) { const s = await find(n); if (s) db.blocked[s.id] = 1; }
+    save(); toast("Fatto. Apri Viste e dai i voti.");
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- Navigazione ---------- */
+let pageNow = "home";
+function goPage(id) {
+  pageNow = id;
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === id));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.page === id));
+}
+function refreshPage(reset) {
+  if (pageNow === "seen") renderSeen();
+  if (pageNow === "trash") renderTrash();
+  if (pageNow === "catalog" && (reset || !lists.catalog.page)) loadCatalog(true);
+  if (pageNow === "top" && (reset || !lists.top.page)) loadTop(true);
+}
+function renderSegments() {
+  document.querySelectorAll("[data-seg]").forEach(el => {
+    const name = el.dataset.seg;
+    el.innerHTML = [["all", "Tutte"], ["netflix", "Netflix"], ["disney", "Disney+"]]
+      .map(([v, l]) => `<button class="${lists[name].filter === v ? "on" : ""}" data-filter="${v}" data-list="${name}">${l}</button>`).join("");
+  });
+}
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-act],[data-page],[data-filter],[data-id]");
+  if (!el) return;
+  const { act, page, filter, list, id, n, rid } = el.dataset;
+  if (page) { closeSheet(); goPage(page); refreshPage(); window.scrollTo(0, 0); return; }
+  if (filter) { lists[list].filter = filter; renderSegments(); list === "catalog" ? loadCatalog(true) : loadTop(true); return; }
+  if (!act) return openShow(id);
+  if (act === "close") { closeSheet(); refreshPage(); }
+  if (act === "settings") openSettings();
+  if (act === "spin" || act === "next") spin();
+  if (act === "moreCat") loadCatalog();
+  if (act === "moreTop") loadTop();
+  if (act === "discard") discard(current);
+  if (act === "discardPick") discard(picked.d);
+  if (act === "seenPick") askRating(picked.d);
+  if (act === "rate") { rate(current, +n); el.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.n <= +n)); if (picked?.d.id === current.id) { picked = null; renderRoulette(); } }
+  if (act === "rateNext") { rate(current, +n); picked = null; spin(); }
+  if (act === "restore") { delete db.trash[rid]; delete db.blocked[rid]; lists.catalog.page = lists.top.page = 0; save(); renderTrash(); toast("Serie recuperata."); }
+  if (act === "saveKeys") {
+    ["tmdb", "omdb", "youtube"].forEach(k => db.keys[k] = $("k_" + k).value.trim());
+    save(); cache.clear(); totalPages = 0; lists.catalog.page = lists.top.page = 0;
+    closeSheet(); renderRoulette(); refreshPage(true); toast("Impostazioni salvate.");
+  }
+  if (act === "importOld") importOld();
+});
+
+let searchTimer;
+$("q").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadCatalog(true), 400); });
+setInterval(() => { if (pageNow === "trash") renderTrash(); else purge(); }, 60000);
+
+purge(); renderSegments(); renderRoulette();
 </script>
 </body>
 </html>
