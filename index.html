@@ -76,6 +76,10 @@ select{background:#262629;color:#fff;border:0;border-radius:12px;padding:12px;fo
 .person input{background:#000}
 .hit{display:block;width:100%;text-align:left;padding:10px 4px;border-bottom:1px solid var(--line);font-size:14px}
 .sub{display:none}.sub.on{display:block}
+#auth{position:fixed;inset:0;background:#000;z-index:30;overflow:auto;display:none;padding:calc(40px + env(safe-area-inset-top)) 24px 40px}
+#auth.show{display:block}
+#auth form{max-width:380px;margin:auto}
+#auth .btn{width:100%;margin-top:10px}
 </style>
 </head>
 <body>
@@ -142,12 +146,22 @@ select{background:#262629;color:#fff;border:0;border-radius:12px;padding:12px;fo
   <button data-page="mine"><span>♥</span>Le mie</button>
 </nav>
 <div class="sheet" id="sheet"><div class="wrap" id="sheetBody"></div></div>
+<div id="auth"><form id="authForm">
+  <h1>Now Series TV <span style="color:var(--accent)">DM</span></h1>
+  <div class="seg"><button type="button" class="on" id="tabLogin">Accedi</button><button type="button" id="tabReg">Registrati</button></div>
+  <input id="aName" placeholder="Nome utente" autocomplete="username" autocapitalize="none" autocorrect="off" required>
+  <input id="aPass" type="password" placeholder="Password" autocomplete="current-password" required>
+  <input id="aInvite" type="password" placeholder="Codice invito" autocomplete="off" style="display:none">
+  <button class="btn primary" id="aGo">Accedi</button>
+  <p class="muted" id="aMsg"></p>
+  <p class="muted">Ricorda la password: non si può recuperare.</p>
+</form></div>
 <div id="toast"></div>
 
 <script>
 "use strict";
-// Facoltativo: chiavi fisse. Se restano vuote, l'app le chiede nelle Impostazioni.
-const CONFIG = { tmdb: "", omdb: "", youtube: "" };
+// Le chiavi stanno nel server: nell'app non ce ne sono.
+const SERVER = "https://ancient-snow-fe52.denforgeyt.workers.dev";
 
 const STORE = "nowSeriesTVDM.v2";
 const DAY = 24 * 60 * 60 * 1000;
@@ -158,15 +172,100 @@ let db = { seen: {}, trash: {}, blocked: {}, keys: {}, watch: {}, progress: {} }
 try { db = Object.assign(db, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) {}
 
 const $ = id => document.getElementById(id);
-const key = k => CONFIG[k] || db.keys[k] || "";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const img = (p, w = "w342") => p ? "https://image.tmdb.org/t/p/" + w + p : NOIMG;
 const stars = n => n ? "★".repeat(n) + "☆".repeat(5 - n) : "Da votare";
 const excluded = id => !!(db.blocked[id] || db.seen[id] || db.watch[id] || db.progress[id]);
 
 function save() {
+  db.dirty = true; store(); changes++;
+  clearTimeout(pushTimer); pushTimer = setTimeout(sync, 1500);
+}
+function store() {
   try { localStorage.setItem(STORE, JSON.stringify(db)); }
   catch (e) { toast("Impossibile salvare: memoria del browser non disponibile."); }
+}
+
+/* ---------- Account e sincronizzazione ---------- */
+const LISTS = ["seen", "trash", "blocked", "watch", "progress"];
+let pushTimer, changes = 0, syncing = null;
+async function api(url, opt = {}) {
+  const sent = db.token;
+  const r = await fetch(url, { ...opt, headers: { ...opt.headers, Authorization: "Bearer " + sent } });
+  if (r.status === 401 && sent && sent === db.token) { delete db.token; store(); showAuth(); }
+  return r;
+}
+const snapshot = () => Object.fromEntries(LISTS.map(k => [k, db[k]]));
+const merge = remote => LISTS.forEach(k => db[k] = { ...db[k], ...(remote[k] || {}) });
+const replace = remote => LISTS.forEach(k => db[k] = remote[k] || {});
+function sync() { return syncing || (syncing = doSync().finally(() => syncing = null)); }
+async function doSync() {
+  if (!db.token) return;
+  try {
+    if (!db.dirty) {
+      const before = changes, r = await api(SERVER + "/data");
+      if (!r.ok || before !== changes) return;
+      const j = await r.json();
+      if (j.rev !== db.rev) { replace(j.data); db.rev = j.rev; store(); if (pageNow === "mine") renderMine(); }
+      return;
+    }
+    for (let i = 0; i < 3; i++) {
+      const before = changes;
+      const r = await api(SERVER + "/data", { method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: snapshot(), rev: db.rev || 0 }) });
+      if (r.status === 409) { const j = await r.json(); merge(j.data); db.rev = j.rev; store(); continue; }
+      if (!r.ok) return;
+      db.rev = (await r.json()).rev; db.dirty = before !== changes; store();
+      if (!db.dirty) return;
+    }
+  } catch (e) {}
+}
+
+let registering = false;
+function showAuth() { closeSheet(); $("auth").classList.add("show"); }
+function setMode(reg) {
+  registering = reg;
+  $("tabReg").classList.toggle("on", reg); $("tabLogin").classList.toggle("on", !reg);
+  $("aInvite").style.display = reg ? "" : "none"; $("aGo").textContent = reg ? "Crea account" : "Accedi";
+  $("aPass").autocomplete = reg ? "new-password" : "current-password"; $("aMsg").textContent = "";
+}
+// la password non lascia il telefono in chiaro
+async function derive(name, pass) {
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode("nowseries:" + name), iterations: 300000 }, k, 256);
+  return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+async function submitAuth(e) {
+  e.preventDefault();
+  const name = $("aName").value.trim().toLowerCase(), pass = $("aPass").value;
+  if (pass.length < 8) return $("aMsg").textContent = "La password deve avere almeno 8 caratteri.";
+  $("aGo").disabled = true; $("aMsg").textContent = "Un momento…";
+  try {
+    const post = await fetch(SERVER + (registering ? "/register" : "/login"), { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, pass: await derive(name, pass), invite: $("aInvite").value.trim() }) });
+    const j = await post.json();
+    if (!post.ok) throw new Error(j.error);
+    // le liste di un altro account non vanno mescolate
+    if (db.user && db.user !== j.name) replace({});
+    Object.assign(db, { token: j.token, user: j.name, owner: j.owner, rev: -1, dirty: false });
+    const r = await api(SERVER + "/data");
+    if (!r.ok) throw new Error("Non riesco a caricare le liste, riprova.");
+    const remote = await r.json();
+    merge(remote.data); db.rev = remote.rev; save(); await sync();
+    $("aPass").value = ""; $("aInvite").value = ""; $("aMsg").textContent = ""; $("auth").classList.remove("show");
+    picked = null; renderRoulette(); goPage("home"); toast("Ciao " + j.name + "!");
+  } catch (err) {
+    delete db.token; store();
+    $("aMsg").textContent = err instanceof TypeError ? "Server non raggiungibile." : err.message;
+  } finally { $("aGo").disabled = false; }
+}
+async function logout() {
+  await sync();
+  if (db.dirty) return toast("Liste non ancora salvate. Controlla la connessione e riprova.");
+  try { await api(SERVER + "/logout", { method: "POST" }); } catch (e) {}
+  replace({}); delete db.token; delete db.user; delete db.owner; delete db.rev; store();
+  picked = null; renderRoulette(); goPage("home"); showAuth();
 }
 let toastTimer;
 function toast(t) {
@@ -177,14 +276,11 @@ function toast(t) {
 /* ---------- API ---------- */
 const cache = new Map();
 async function tmdb(path, params = {}) {
-  const u = new URL("https://api.themoviedb.org/3" + path);
+  const u = new URL(SERVER + "/tmdb" + path);
   Object.entries({ language: "it-IT", ...params }).forEach(([k, v]) => u.searchParams.set(k, v));
-  const k = key("tmdb"), opt = {};
-  if (k.startsWith("eyJ")) opt.headers = { Authorization: "Bearer " + k };
-  else u.searchParams.set("api_key", k);
   if (cache.has(u.href)) return cache.get(u.href);
-  const r = await fetch(u, opt);
-  if (!r.ok) throw new Error(r.status === 401 ? "Chiave TMDB non valida." : "TMDB non risponde (" + r.status + ").");
+  const r = await api(u);
+  if (!r.ok) throw new Error("Il server non risponde (" + r.status + ").");
   const j = await r.json(); cache.set(u.href, j); return j;
 }
 const discover = (filter, page, extra = {}) => tmdb("/discover/tv", {
@@ -200,11 +296,11 @@ function platforms(providers) {
 }
 async function omdb(imdbId) {
   const none = { imdb: "n/d", rt: "n/d" };
-  if (!imdbId || !key("omdb")) return none;
+  if (!imdbId) return none;
   const ck = "omdb:" + imdbId;
   if (cache.has(ck)) return cache.get(ck);
   try {
-    const j = await (await fetch("https://www.omdbapi.com/?apikey=" + encodeURIComponent(key("omdb")) + "&i=" + imdbId)).json();
+    const j = await (await api(SERVER + "/omdb?i=" + encodeURIComponent(imdbId))).json();
     if (j.Response !== "True") return none;
     const rt = (j.Ratings || []).find(x => x.Source === "Rotten Tomatoes");
     const out = { imdb: j.imdbRating && j.imdbRating !== "N/A" ? j.imdbRating : "n/d", rt: rt ? rt.Value : "n/d" };
@@ -218,13 +314,10 @@ function fromTmdb(videos, lang) {
     .sort((a, b) => (b.type === "Trailer") - (a.type === "Trailer") || b.official - a.official)[0]?.key;
 }
 async function fromYouTube(name, italian) {
-  if (!key("youtube")) return null;
-  const u = new URL("https://www.googleapis.com/youtube/v3/search");
-  Object.entries({ part: "snippet", type: "video", videoEmbeddable: "true", maxResults: 8,
-    q: name + (italian ? " serie trailer italiano" : " series official trailer"), key: key("youtube") })
-    .forEach(([k, v]) => u.searchParams.set(k, v));
+  const u = new URL(SERVER + "/youtube");
+  u.searchParams.set("q", name + (italian ? " serie trailer italiano" : " series official trailer"));
   try {
-    const j = await (await fetch(u)).json();
+    const j = await (await api(u)).json();
     const clean = s => s.toLowerCase().replace(/&#39;|&amp;|&quot;/g, "").replace(/[^\p{L}\p{N}]/gu, "");
     const hit = (j.items || []).find(i => {
       const t = i.snippet.title;
@@ -275,7 +368,7 @@ async function openShow(id) {
       <p style="line-height:1.55">${esc(s.overview || "Trama non disponibile.")}</p>
       <h3>Trailer</h3>
       ${trailer ? `<iframe class="video" src="https://www.youtube-nocookie.com/embed/${esc(trailer.key)}?playsinline=1&hl=it" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay;encrypted-media;picture-in-picture" allowfullscreen></iframe><p class="muted">${trailer.lang}</p>`
-        : `<p class="muted">Nessun trailer trovato.${key("youtube") ? "" : " Aggiungi la chiave YouTube nelle Impostazioni per cercarne altri."}</p>`}
+        : `<p class="muted">Nessun trailer trovato.</p>`}
       ${shots.length ? `<h3>Immagini</h3><div class="gallery">${shots.map(i => `<img src="${img(i.file_path, "w780")}" alt="" loading="lazy">`).join("")}</div>` : ""}
       <h3>Voti del pubblico e della critica</h3>
       <div class="scores">
@@ -332,7 +425,6 @@ async function candidates() {
 
 async function spin() {
   if (spinning) return;
-  if (!key("tmdb")) return openSettings();
   spinning = true; closeSheet(); goPage("home");
   renderRoulette("Scelgo per te…");
   try {
@@ -366,10 +458,6 @@ async function spin() {
 }
 
 function renderRoulette(loading) {
-  if (!key("tmdb")) {
-    $("roulette").innerHTML = `<p class="muted">Per caricare il catalogo serve la tua chiave gratuita TMDB.</p><button class="btn primary spinbtn" data-act="settings">Configura l'app</button>`;
-    return;
-  }
   if (loading || !picked) {
     $("roulette").innerHTML = `<div class="wheel"><img class="poster" src="${NOIMG}" alt=""><h2>${esc(loading || "Pronto?")}</h2>
       ${loading ? "" : '<button class="btn primary spinbtn" data-act="spin">Gira la roulette</button>'}</div>`;
@@ -423,7 +511,6 @@ const card = s => `<div class="card" data-id="${s.id}"><img class="poster" loadi
   <b>${esc(s.name)}</b><small>${esc((s.first_air_date || "").slice(0, 4))}</small></div>`;
 
 async function loadCatalog(reset) {
-  if (!key("tmdb")) return;
   const st = lists.catalog, token = reset ? ++st.token : st.token;
   const q = $("q").value.trim();
   if (reset) { st.page = 0; $("catGrid").innerHTML = ""; }
@@ -451,7 +538,6 @@ async function loadCatalog(reset) {
 }
 
 async function loadTop(reset) {
-  if (!key("tmdb")) return;
   const st = lists.top, token = reset ? ++st.token : st.token;
   if (reset) { st.page = 0; $("topList").innerHTML = ""; }
   const page = st.page + 1;
@@ -498,20 +584,16 @@ function openSettings() {
   openToken++;
   $("sheet").classList.add("show");
   $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Indietro</button><h2>Impostazioni</h2>
-    <p class="muted">Le chiavi restano salvate solo in questo browser.</p>
-    ${[["tmdb", "Chiave TMDB (obbligatoria)"], ["omdb", "Chiave OMDb (voti IMDb e Rotten Tomatoes)"], ["youtube", "Chiave YouTube Data API (più trailer in italiano)"]]
-      .map(([k, l]) => `<p class="muted">${l}</p><input id="k_${k}" type="password" autocomplete="off" value="${esc(db.keys[k] || "")}">`).join("")}
-    <div class="row"><button class="btn primary" data-act="saveKeys">Salva</button></div>
-    <h3>Le tue vecchie liste</h3>
-    <p class="muted">Importa le serie che avevi già segnato come viste o scartate nella prima versione.</p>
-    <div class="row"><button class="btn" data-act="importOld">Importa le liste di Denis</button></div>
+    <p class="muted">Accesso come <b>${esc(db.user)}</b>. Le tue liste sono salvate nel tuo account.</p>
+    <div class="row"><button class="btn" data-act="logout">Esci</button></div>
+    ${db.owner ? `<h3>Le tue vecchie liste</h3>
+    <div class="row"><button class="btn" data-act="importOld">Importa le liste di Denis</button></div>` : ""}
     <h3>Backup</h3><p class="muted">Salva voti e liste in un file (senza chiavi) per non perderli.</p>
     <div class="row"><button class="btn" data-act="backup">Salva backup</button></div>
     <p class="muted">Per ripristinare, scegli il file:</p><input type="file" id="restore" accept=".json,application/json">`;
   $("restore").addEventListener("change", e => e.target.files[0] && restoreBackup(e.target.files[0]));
 }
 async function importOld() {
-  if (!key("tmdb")) return toast("Prima salva la chiave TMDB.");
   const seen = ["Breaking Bad","Better Call Saul","Dexter","Game of Thrones","You","The Boys","The Walking Dead","Loki","Prison Break","Lost","From","Hannibal","Ozark","Narcos","Banshee","Dark"];
   const no = ["Suburra","Lupin","Mr. Robot","Peaky Blinders","Stranger Things","Friends","The Punisher","House"];
   toast("Importo…");
@@ -581,7 +663,6 @@ const day = d => d.toISOString().slice(0, 10);
 const itDate = d => new Date(d).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
 let newsToken = 0;
 async function loadNews() {
-  if (!key("tmdb")) return;
   const token = ++newsToken, now = new Date(), from = day(new Date(now - 120 * DAY));
   $("newsList").innerHTML = '<p class="muted">Cerco le novità…</p>';
   try {
@@ -639,7 +720,6 @@ function renderPeople() {
   people.forEach((p, i) => bindSearch($("who" + i), $("hits" + i), "addShow", i));
 }
 async function group() {
-  if (!key("tmdb")) return openSettings();
   if (people.some(p => !p.shows.length && !p.genres.length)) return toast("Ognuno scelga almeno una serie o un genere.");
   $("groupResult").innerHTML = '<p class="muted">Cerco quella giusta per tutti…</p>';
   try {
@@ -728,13 +808,9 @@ document.addEventListener("click", e => {
     if (pageNow === "home") { picked = null; spin(); } else { closeSheet(); renderMine(); }
   }
   if (act === "restore") { delete db.trash[rid]; delete db.blocked[rid]; lists.catalog.page = lists.top.page = 0; save(); renderTrash(); toast("Serie recuperata."); }
-  if (act === "saveKeys") {
-    ["tmdb", "omdb", "youtube"].forEach(k => db.keys[k] = $("k_" + k).value.trim());
-    save(); cache.clear(); lists.catalog.page = lists.top.page = 0;
-    closeSheet(); renderRoulette(); refreshPage(true); toast("Impostazioni salvate.");
-  }
   if (act === "importOld") importOld();
-  if (act === "mood") { mood = v; renderMoods(); if (key("tmdb")) spin(); }
+  if (act === "logout") logout();
+  if (act === "mood") { mood = v; renderMoods(); spin(); }
   if (act === "watch") { addWatch(current); el.textContent = "✓ In Da guardare"; if (picked?.d.id === current.id) { picked = null; renderRoulette(); } }
   if (act === "watchPick") { addWatch(picked.d); picked = null; spin(); }
   if (act === "saveProgress") { saveProgress(current); if (picked?.d.id === current.id && db.progress[current.id]) { picked = null; renderRoulette(); } }
@@ -756,7 +832,13 @@ setInterval(() => { if (pageNow === "mine") renderTrash(); else purge(); }, 6000
 
 function renderMoods() { tabs("moods", Object.entries(MOODS).map(([k, m]) => [k, m[0]]), mood, "mood"); }
 bindSearch($("addSeen"), $("addHits"), "addSeen", 0);
+$("authForm").addEventListener("submit", submitAuth);
+$("tabLogin").addEventListener("click", () => setMode(false));
+$("tabReg").addEventListener("click", () => setMode(true));
+document.addEventListener("visibilitychange", () => sync());
+window.addEventListener("online", () => sync());
 purge(); renderSegments(); renderMoods(); renderRoulette();
+if (db.token) sync(); else showAuth();
 </script>
 </body>
 </html>
