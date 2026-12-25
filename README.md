@@ -1,6 +1,6 @@
-# Now Series TV DM
+# Now Series/Film TV DM
 
-Roulette di serie TV Netflix e Disney+.
+Roulette di Serie/Film TV Netflix, Disney+, Prime, NOW e HBO Max.
 
 CEO: Denis Maggiora
 
