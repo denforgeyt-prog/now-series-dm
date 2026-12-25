@@ -179,6 +179,10 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 .switch{color:#b5b5bd;font-size:14px}
 .switch button{color:#64b5ff;font-weight:700;font-size:14px;padding:6px}
 .hint{color:#77777f;font-size:12px;margin:14px 0 0}
+.go{flex:none;width:56px;height:56px;border-radius:50%;overflow:hidden;background:#ffffff2b;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff;text-decoration:none;box-shadow:0 0 0 1px #ffffff33;transition:transform .35s var(--ease)}
+.go img{width:100%;height:100%;object-fit:cover}
+.go:active{transform:scale(.9)}
+.cine::before{content:"";position:absolute;top:0;left:0;right:0;height:120px;background:linear-gradient(#000a,transparent);z-index:1;pointer-events:none}
 </style>
 </head>
 <body>
@@ -188,7 +192,6 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 
 <main>
   <section class="page active" id="home">
-    <h1>Home</h1>
     <div id="roulette"></div>
     <h3>Che serata è?</h3>
     <div class="chips" id="moods"></div>
@@ -477,6 +480,17 @@ document.addEventListener("click", e => {
   if (a) navigator.clipboard?.writeText(a.dataset.copy).then(() => toast("Titolo copiato: incollalo nella ricerca di Disney+."), () => {});
 });
 
+// pulsanti tondi con il logo ufficiale fornito da TMDB
+function watchIcons(s) {
+  const list = s["watch/providers"]?.results?.IT?.flatrate || [], q = encodeURIComponent(s.name);
+  return platforms(s["watch/providers"]).map(p => {
+    const net = p === "Netflix";
+    const logo = list.find(x => x.provider_name.toLowerCase().includes(net ? "netflix" : "disney"))?.logo_path;
+    return `<a class="go" ${net ? `data-netflix="${s.id}" href="https://www.netflix.com/search?q=${q}"` : `data-copy="${esc(s.name)}" href="https://www.disneyplus.com/search"`}
+      target="_blank" rel="noopener" aria-label="Guarda su ${p}">${logo ? `<img src="${img(logo, "w92")}" alt="">` : net ? "N" : "D+"}</a>`;
+  }).join("");
+}
+
 /* ---------- Scheda serie ---------- */
 async function details(id) {
   const s = await tmdb("/tv/" + id, {
@@ -619,15 +633,15 @@ function renderRoulette(loading) {
   const s = picked.d;
   $("roulette").innerHTML = `
     <div class="cine">
-      <img src="${img(s.poster_path, "w780")}" alt="${esc(s.name)}" data-id="${s.id}">
+      <img src="${img((s.images?.posters || []).find(p => !p.iso_639_1)?.file_path || s.poster_path, "w780")}" alt="${esc(s.name)}" data-id="${s.id}">
       <div class="over">
         <h2>${esc(s.name)}</h2>
         <p class="tagline">${esc([(s.first_air_date || "").slice(0, 4), ...(s.genres || []).slice(0, 2).map(g => g.name)].filter(Boolean).join(" · "))}${picked.because ? "<br>Perché ti è piaciuta " + esc(picked.because) : ""}</p>
-        <div class="actions"><div class="stack">${watchLinks(s)}</div><button class="info" data-id="${s.id}" aria-label="Trailer e scheda">i</button></div>
+        <div class="actions"><div class="stack"><button class="play" data-act="spin">Estrai un'altra</button></div>${watchIcons(s)}</div>
       </div>
     </div>
     <p class="muted" style="text-align:center">${esc((s.overview || "").slice(0, 190))}${(s.overview || "").length > 190 ? "…" : ""}</p>
-    <div class="row"><button class="btn" data-id="${s.id}">Trailer e scheda</button><button class="btn" data-act="spin">Estrai un'altra</button></div>
+    <div class="row"><button class="btn" data-id="${s.id}">Trailer e scheda</button></div>
     <div class="row">
       <button class="btn" data-act="discardPick">Non mi piace</button>
       <button class="btn" data-act="watchPick">+ Da guardare</button>
