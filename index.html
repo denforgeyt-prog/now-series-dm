@@ -156,6 +156,12 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 .find{flex:none;width:64px;height:64px;padding:0;border-radius:50%;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%)}
 .find svg{margin:auto;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
 #toast{bottom:115px}
+/* ---------- gioco delle sfide e nuovi episodi ---------- */
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+.duel button{min-width:0}.duel b{display:block;margin-top:8px;font-size:15px}
+.result{text-align:center}.result .poster{max-width:220px;margin:14px auto}
+.bar nav button{position:relative}
+.badge{position:absolute;top:2px;left:50%;margin-left:6px;min-width:17px;height:17px;line-height:17px;border-radius:9px;background:#ff453a;color:#fff;font-style:normal;font-size:10px}
 /* ---------- accesso ---------- */
 #auth{padding:0;z-index:30}
 #auth.show{display:flex;animation:fade .5s var(--ease)}
@@ -193,6 +199,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 <main>
   <section class="page active" id="home">
     <div id="roulette"></div>
+    <div class="row"><button class="btn" data-act="game">🏆 Qual è la tua serie preferita?</button></div>
     <h3>Che serata è?</h3>
     <div class="chips" id="moods"></div>
     <div id="shelves"></div>
@@ -224,6 +231,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
   </section>
   <section class="page" id="mine">
     <h1>Le mie serie</h1>
+    <div id="newEps"></div>
     <div class="chips" id="mineTabs"></div>
     <div class="sub" id="watch"><div id="watchList"></div></div>
     <div class="sub" id="progress"><div id="progressList"></div></div>
@@ -235,7 +243,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
     <div class="sub" id="trash"><p class="muted">Hai 24 ore per recuperarle.</p><div id="trashList"></div></div>
   </section>
   <footer>
-    Now Series TV DM · versione 2<br><b>CEO: Denis Maggiora</b><br>
+    Now Series TV DM<br><b>CEO: Denis Maggiora</b><br>
     Dati e immagini: TMDB. Disponibilità streaming: JustWatch. Voti: IMDb e Rotten Tomatoes tramite OMDb.<br>
     Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.
   </footer>
@@ -377,7 +385,7 @@ async function submitAuth(e) {
     const remote = await r.json();
     merge(remote.data); db.rev = remote.rev; save(); await sync();
     $("aPass").value = ""; $("aInvite").value = ""; $("aMsg").textContent = ""; $("auth").classList.remove("show");
-    picked = null; renderRoulette(); goPage("home"); toast("Ciao " + j.name + "!");
+    picked = null; renderRoulette(); goPage("home"); toast("Ciao " + j.name + "!"); checkNews();
   } catch (err) {
     delete db.token; store();
     $("aMsg").textContent = err instanceof TypeError ? "Server non raggiungibile." : err.message;
@@ -388,7 +396,7 @@ async function logout() {
   if (db.dirty) return toast("Liste non ancora salvate. Controlla la connessione e riprova.");
   try { await api(SERVER + "/logout", { method: "POST" }); } catch (e) {}
   replace({}); delete db.token; delete db.user; delete db.owner; delete db.rev; store();
-  picked = null; renderRoulette(); goPage("home"); showAuth();
+  picked = null; renderRoulette(); goPage("home"); renderNews(); showAuth();
 }
 let toastTimer;
 function toast(t) {
@@ -511,6 +519,7 @@ const slim = s => ({ id: s.id, name: s.name, poster: s.poster_path,
 let current = null, openToken = 0;
 async function openShow(id) {
   const token = ++openToken;
+  markSeen(id);
   $("sheet").classList.add("show"); $("sheet").scrollTop = 0;
   $("sheetBody").innerHTML = '<button class="btn" data-act="close">‹ Indietro</button><p class="muted">Carico la serie…</p>';
   try {
@@ -970,6 +979,117 @@ async function restoreBackup(file) {
   } catch (e) { toast("File di backup non valido."); }
 }
 
+/* ---------- Gioco: qual è la tua serie preferita ---------- */
+let game = null;
+// [titolo del profilo, descrizione, personaggio, personaggio alternativo]
+const PROFILES = {
+  10759: ["L'avventuriero", "Ti annoi se non succede niente: preferisci agire e poi pensarci.", "Michael Scofield (Prison Break)", "Daryl Dixon (The Walking Dead)"],
+  35: ["L'anima della compagnia", "Sdrammatizzi tutto e con te è difficile restare seri.", "Chandler Bing (Friends)", "Michael Scott (The Office)"],
+  80: ["La mente strategica", "Osservi, calcoli e hai sempre un piano di riserva.", "Tommy Shelby (Peaky Blinders)", "Walter White (Breaking Bad)"],
+  18: ["Il cuore profondo", "Ti interessano le persone e i motivi per cui fanno quello che fanno.", "Jon Snow (Game of Thrones)", "Jimmy McGill (Better Call Saul)"],
+  9648: ["L'investigatore", "Noti i dettagli che gli altri si perdono e vuoi sempre capire la verità.", "Sherlock Holmes (Sherlock)", "John Locke (Lost)"],
+  10765: ["Il sognatore", "La realtà ti sta stretta: ti piace immaginare altri mondi.", "Loki (Loki)", "Undici (Stranger Things)"],
+  16: ["Lo spirito libero", "Hai fantasia e non ti importa cosa è \"da grandi\".", "Trevor Belmont (Castlevania)", "Bart Simpson (I Simpson)"]
+};
+async function startGame() {
+  const token = ++openToken;
+  $("sheet").classList.add("show"); $("sheet").scrollTop = 0;
+  $("sheetBody").innerHTML = '<button class="btn" data-act="close">‹ Indietro</button><p class="muted">Preparo le sfide…</p>';
+  try {
+    const mix = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    const seen = mix(Object.values(db.seen)).sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    const mine = [...Object.values(db.progress), ...seen].slice(0, 16);
+    let pool = mine;
+    if (pool.length < 8) {
+      const extra = (await discover("all", 1)).results.filter(x => x.poster_path && !excluded(x.id))
+        .map(x => ({ id: x.id, name: x.name, poster: x.poster_path, genres: x.genre_ids || [] }));
+      pool = pool.concat(extra).slice(0, 8);
+    }
+    if (token !== openToken) return;
+    if (pool.length < 7) throw new Error("Servono più serie: segnane qualcuna come vista e riprova.");
+    game = { list: pool.map(x => ({ ...x, pts: 1000, played: 0 })), asked: new Set(), genres: {}, n: 0,
+      total: pool.length > 10 ? 20 : 15, filled: mine.length < 8 };
+    nextDuel();
+  } catch (e) {
+    if (token === openToken) $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Indietro</button><p>${esc(e.message)}</p>`;
+  }
+}
+function nextDuel() {
+  const l = game.list, pairs = [], final = game.n >= game.total - 4;
+  for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+    if (game.asked.has(i + "-" + j)) continue;
+    // prima giocano tutte, alla fine si sfidano le migliori
+    const order = final ? -(l[i].pts + l[j].pts) : (l[i].played + l[j].played) * 1000 + Math.abs(l[i].pts - l[j].pts);
+    pairs.push({ i, j, order: order + Math.random() });
+  }
+  const { i, j } = pairs.sort((a, b) => a.order - b.order)[0];
+  game.pair = Math.random() < .5 ? [i, j] : [j, i];
+  $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Esci</button>
+    <h2>Quale scegli?</h2><p class="muted">Sfida ${game.n + 1} di ${game.total}${game.filled ? " · ho aggiunto serie popolari perché ne hai segnate poche" : ""}</p>
+    <div class="duel">${game.pair.map((k, side) => `<button data-act="duel" data-v="${side}"><img class="poster" src="${img(l[k].poster)}" alt=""><b>${esc(l[k].name)}</b></button>`).join("")}</div>`;
+}
+function chooseDuel(side) {
+  const a = game.list[game.pair[side]], b = game.list[game.pair[1 - side]];
+  const gain = 32 * (1 - 1 / (1 + 10 ** ((b.pts - a.pts) / 400)));
+  a.pts += gain; b.pts -= gain; a.played++; b.played++;
+  game.asked.add(Math.min(...game.pair) + "-" + Math.max(...game.pair));
+  // il dramma è quasi ovunque, quindi pesa meno
+  (a.genres || []).forEach(g => game.genres[g] = (game.genres[g] || 0) + (g === 18 ? .5 : 1));
+  if (++game.n < game.total) return nextDuel();
+  endGame();
+}
+function endGame() {
+  const rank = [...game.list].sort((a, b) => b.pts - a.pts), win = rank[0];
+  const top = Object.entries(game.genres).filter(([g]) => PROFILES[g]).sort((a, b) => b[1] - a[1]).map(([g]) => +g);
+  const [title, text, one, two] = PROFILES[top[0] || 18];
+  const who = (top[1] || 0) % 2 ? two : one;
+  $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Chiudi</button>
+    <div class="result"><p class="muted">La tua serie preferita è</p><h2>${esc(win.name)}</h2>
+    <img class="poster" src="${img(win.poster)}" alt="" data-id="${win.id}">
+    <h3>Che persona sei: ${title}</h3><p style="line-height:1.55">${text}</p>
+    <h3>Assomigli a ${who}</h3>
+    <p class="muted">Sul podio: 2. ${esc(rank[1].name)} · 3. ${esc(rank[2].name)}<br>È un gioco, non un test della personalità.</p></div>
+    <div class="row"><button class="btn primary" data-act="game">Rigioca</button></div>`;
+  $("sheet").scrollTop = 0;
+}
+
+/* ---------- Avviso nuovi episodi ---------- */
+const SEEN_EPS = "nowSeriesTVDM.episodi";
+let fresh = [], newsAt = 0;
+const readEps = () => { try { return JSON.parse(localStorage.getItem(SEEN_EPS) || "{}"); } catch (e) { return {}; } };
+async function checkNews() {
+  if (!db.token) return;
+  newsAt = Date.now();
+  const all = [...Object.values(db.progress), ...Object.values(db.watch), ...Object.values(db.seen).filter(x => x.rating >= 4)].slice(0, 30);
+  const done = readEps(), since = day(new Date(Date.now() - 30 * DAY)), today = day(new Date());
+  const found = await Promise.all(all.map(async x => {
+    try {
+      const r = await api(SERVER + "/tmdb/tv/" + x.id + "?language=it-IT");
+      if (!r.ok) return null;
+      const last = (await r.json()).last_episode_to_air;
+      if (!last?.air_date || last.air_date < since || last.air_date > today) return null;
+      const key = last.season_number + "x" + last.episode_number;
+      return done[x.id] === key ? null : { ...x, key, s2: last.season_number, e2: last.episode_number, date: last.air_date };
+    } catch (e) { return null; }
+  }));
+  fresh = found.filter(Boolean).sort((a, b) => b.date.localeCompare(a.date));
+  renderNews();
+}
+function renderNews() {
+  const tab = document.querySelector('.bar [data-page="mine"]');
+  tab.querySelector(".badge")?.remove();
+  if (!db.token) fresh = [];
+  if (fresh.length) tab.insertAdjacentHTML("beforeend", `<i class="badge">${fresh.length}</i>`);
+  $("newEps").innerHTML = fresh.length ? "<h3>Nuovi episodi</h3>" + fresh.map(x => row(x, "Stagione " + x.s2 + " · Episodio " + x.e2 + " · uscito il " + itDate(x.date))).join("") : "";
+}
+function markSeen(id) {
+  const x = fresh.find(x => x.id === +id);
+  if (!x) return;
+  try { localStorage.setItem(SEEN_EPS, JSON.stringify({ ...readEps(), [x.id]: x.key })); } catch (e) {}
+  fresh = fresh.filter(y => y !== x);
+  renderNews();
+}
+
 /* ---------- Navigazione ---------- */
 let pageNow = "home";
 function goPage(id) {
@@ -979,7 +1099,7 @@ function goPage(id) {
 }
 function refreshPage(reset) {
   if (pageNow === "home") renderShelves();
-  if (pageNow === "mine") renderMine();
+  if (pageNow === "mine") { renderMine(); renderNews(); }
   if (pageNow === "together" && !people.length) setPeople(3);
   if (pageNow === "catalog" && (reset || !lists.catalog.page)) loadCatalog(true);
   if (pageNow === "discover") { if (reset) lists.top.page = 0; if (reset && discoverTab === "top") $("topList").innerHTML = ""; renderDiscover(); }
@@ -1029,6 +1149,8 @@ document.addEventListener("click", e => {
   if (act === "group") group();
   if (act === "addSeen") { $("addSeen").value = ""; $("addHits").innerHTML = ""; const x = found[v]; askRating({ ...x, genres: (x.genre_ids || []).map(id => ({ id })) }); el.blur(); }
   if (act === "backup") backup();
+  if (act === "game") startGame();
+  if (act === "duel") chooseDuel(+v);
   if (act === "goto") { if (v !== "catalog") mineTab = v; goPage(v === "catalog" ? "catalog" : "mine"); refreshPage(); window.scrollTo(0, 0); }
 });
 
@@ -1044,10 +1166,10 @@ $("eye").addEventListener("click", () => {
   const show = $("aPass").type === "password";
   $("aPass").type = show ? "text" : "password"; $("eye").textContent = show ? "Nascondi" : "Mostra";
 });
-document.addEventListener("visibilitychange", () => sync());
+document.addEventListener("visibilitychange", () => sync().then(() => { if (!document.hidden && Date.now() - newsAt > 3600000) checkNews(); }));
 window.addEventListener("online", () => sync());
 purge(); renderSegments(); renderMoods(); renderRoulette();
-if (db.token) sync(); else showAuth();
+if (db.token) sync().then(checkNews); else showAuth();
 </script>
 </body>
 </html>
