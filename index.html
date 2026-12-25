@@ -1,62 +1,253 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="it">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101014">
-<meta name="description" content="Il tuo consigliere personale per scegliere la prossima serie TV.">
-<link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-192.png">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#09090d">
 <title>NOW SERIES DM</title>
 <style>
-:root{color-scheme:dark;--bg:#101014;--panel:#1b1b22;--muted:#a5a5b2;--accent:#b7f36b;--line:#30303a}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#252333 0,#101014 48%);color:#f7f7fa;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
-header{padding:24px 20px 12px;max-width:760px;margin:auto}h1{font-size:27px;letter-spacing:2px;margin:0}header p{color:var(--muted);margin:7px 0}
-main{max-width:760px;margin:auto;padding:12px 16px 110px}.tabs{display:flex;gap:8px;overflow:auto;padding:8px 0 16px}.tab,button{border:0;border-radius:13px;padding:12px 15px;font-weight:650;cursor:pointer}.tab{background:#24242d;color:#ddd;white-space:nowrap}.tab.active{background:var(--accent);color:#171717}
-.card{background:linear-gradient(145deg,#22222c,#17171d);border:1px solid var(--line);border-radius:23px;overflow:hidden;box-shadow:0 18px 50px #0006}.poster{height:220px;background:linear-gradient(135deg,#3b354b,#17171d);display:flex;align-items:end;padding:20px;background-size:cover;background-position:center}.poster span{font-size:12px;background:#0009;padding:7px 10px;border-radius:30px}.content{padding:20px}.eyebrow{color:var(--accent);font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}.content h2{font-size:27px;margin:7px 0}.meta{color:var(--muted);font-size:14px}.desc{line-height:1.5;color:#e4e4e9}.chips{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}.chip{font-size:12px;color:#ddd;background:#30303b;padding:7px 10px;border-radius:30px}
-.trailer{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:#08080b;margin:14px 0}.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}.actions button{background:#30303a;color:#fff}.actions .like{background:var(--accent);color:#151515}.actions .skip{grid-column:span 2;background:#444451}.section{display:none}.section.active{display:block}.entry{padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:15px;margin:9px 0;display:flex;justify-content:space-between;gap:12px}.entry small{display:block;color:var(--muted);margin-top:5px}.stars button{padding:5px;background:transparent;color:#777;font-size:22px}.stars button.on{color:#ffd45a}.empty{color:var(--muted);text-align:center;padding:35px 10px}.notice{font-size:12px;color:var(--muted);line-height:1.45;margin-top:14px}
-@media(min-width:600px){.poster{height:300px}}
+:root {
+  --bg:#09090d;
+  --panel:#171620;
+  --purple:#a879ff;
+  --muted:#aaa4b5;
+  --white:#faf8ff;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;background:var(--bg);color:var(--white);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;
+}
+header {
+  padding:24px 20px 14px;display:flex;
+  align-items:center;justify-content:space-between;
+}
+.logo {font-size:21px;font-weight:850;letter-spacing:-.8px}
+.logo span {color:var(--purple)}
+.profile {
+  width:39px;height:39px;border-radius:50%;
+  background:linear-gradient(135deg,#bd9aff,#6032ad);
+  display:grid;place-items:center;font-weight:800;
+}
+main {padding:8px 18px 110px;max-width:900px;margin:auto}
+.eyebrow {
+  color:var(--purple);font-size:11px;
+  font-weight:800;letter-spacing:2px;
+}
+h1 {font-size:32px;letter-spacing:-1.3px;margin:8px 0}
+.subtitle {color:var(--muted);font-size:14px}
+.search {
+  width:100%;margin-top:22px;padding:16px;
+  border-radius:16px;border:1px solid #302b3b;
+  background:#171620;color:white;font-size:15px;outline:none;
+}
+.search:focus {border-color:var(--purple)}
+.hero {
+  margin-top:20px;min-height:440px;border-radius:28px;
+  overflow:hidden;position:relative;
+  background:
+  linear-gradient(0deg,#09090d 2%,#09090ddc 40%,transparent 100%),
+  radial-gradient(ellipse at 70% 20%,#8556bd,#30213f 48%,#15131e 85%);
+  display:flex;align-items:flex-end;padding:23px;
+  box-shadow:0 20px 60px #0009;
+}
+.hero:after {
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(circle at 75% 30%,#d8baff35,transparent 36%);
+}
+.hero-content {position:relative;z-index:1}
+.tag {
+  display:inline-block;background:#a879ff25;
+  border:1px solid #a879ff66;color:#decaff;
+  padding:8px 12px;border-radius:30px;
+  font-size:11px;font-weight:800;
+}
+.hero h2 {font-size:39px;line-height:1;margin:16px 0 10px;letter-spacing:-1.7px}
+.description {color:#d5d0df;font-size:14px;line-height:1.55}
+.meta {color:#bcb4ca;font-size:12px;margin:14px 0}
+.actions {display:flex;gap:9px;flex-wrap:wrap}
+button {
+  border:0;border-radius:14px;padding:13px 16px;
+  font-size:13px;font-weight:750;cursor:pointer;
+  color:white;background:#302b3b;
+}
+button.primary {background:var(--purple);color:#160d25}
+button:active {transform:scale(.97)}
+.section-head {
+  display:flex;justify-content:space-between;
+  align-items:center;margin:30px 0 14px;
+}
+.section-head h3 {font-size:20px;margin:0}
+.section-head span {font-size:12px;color:var(--muted)}
+.grid {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:13px;
+}
+.card {
+  background:var(--panel);border:1px solid #2d2937;
+  border-radius:20px;overflow:hidden;
+}
+.poster {
+  height:175px;padding:13px;display:flex;
+  align-items:flex-end;
+  background:linear-gradient(145deg,#67458c,#211b2c 80%);
+}
+.poster strong {font-size:20px;line-height:1.05}
+.card-info {padding:12px}
+.card-info b {font-size:14px}
+.card-info p {font-size:11px;color:var(--muted);margin:7px 0 11px}
+.card-info button {width:100%;padding:10px;font-size:11px}
+.bottom {
+  position:fixed;bottom:0;left:0;right:0;
+  padding:13px 10px calc(13px + env(safe-area-inset-bottom));
+  background:#111018ed;backdrop-filter:blur(20px);
+  border-top:1px solid #ffffff12;
+  display:flex;justify-content:space-around;z-index:3;
+}
+.bottom button {background:none;color:#aaa4b5;padding:7px;font-size:11px}
+.bottom button.active {color:var(--purple)}
+#library {color:#c6bed2;font-size:13px;line-height:2}
+@media(min-width:650px) {
+  .grid {grid-template-columns:repeat(3,1fr)}
+  .hero {min-height:500px}
+}
 </style>
 </head>
 <body>
-<header><h1>NOW SERIES DM</h1><p>La prossima serie giusta per te.</p></header>
+<header>
+  <div class="logo">NOW SERIES <span>DM</span></div>
+  <div class="profile">DM</div>
+</header>
+
 <main>
-<nav class="tabs">
-<button class="tab active" data-tab="roulette">Roulette</button><button class="tab" data-tab="favorites">Preferite</button><button class="tab" data-tab="seen">Già viste</button><button class="tab" data-tab="rejected">Scartate</button>
-</nav>
-<section id="roulette" class="section active"><div id="card"></div></section>
-<section id="favorites" class="section"><h2>Preferite</h2><div id="favoritesList"></div></section>
-<section id="seen" class="section"><h2>Già viste</h2><div id="seenList"></div></section>
-<section id="rejected" class="section"><h2>Scartate</h2><div id="rejectedList"></div></section>
+  <div class="eyebrow">IL TUO PROSSIMO BINGE-WATCH</div>
+  <h1>La tua prossima<br>ossessione.</h1>
+  <div class="subtitle">Serie selezionate in base ai tuoi gusti.</div>
+
+  <input class="search" id="search" placeholder="⌕  Cerca una serie..." oninput="render()">
+
+  <section class="hero">
+    <div class="hero-content">
+      <span class="tag">✦ CONSIGLIATA PER TE</span>
+      <h2 id="heroTitle">THE AMERICANS</h2>
+      <div class="description" id="heroDesc"></div>
+      <div class="meta" id="heroMeta"></div>
+      <div class="actions">
+        <button class="primary" onclick="trailer()">▶ Trailer</button>
+        <button onclick="like()">♥ Mi piace</button>
+        <button onclick="seen()">✓ Già vista</button>
+        <button onclick="skip()">✕ Scarta</button>
+        <button onclick="choose()">↻ Un'altra</button>
+      </div>
+      <p id="counter" style="font-size:11px;color:#aaa"></p>
+    </div>
+  </section>
+
+  <div class="section-head">
+    <h3>Da scoprire</h3><span>Selezione personale</span>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <div class="section-head"><h3>La mia libreria</h3></div>
+  <div class="actions">
+    <button onclick="showList('likes')">♥ Preferite</button>
+    <button onclick="showList('seen')">✓ Già viste</button>
+    <button onclick="showList('skip')">✕ Scartate</button>
+  </div>
+  <div id="library" style="margin-top:15px"></div>
 </main>
+
+<nav class="bottom">
+  <button class="active" onclick="window.scrollTo({top:0,behavior:'smooth'})">⌂<br>Home</button>
+  <button onclick="document.getElementById('search').focus()">⌕<br>Cerca</button>
+  <button onclick="showList('likes')">♥<br>Preferite</button>
+  <button onclick="showList('seen')">▣<br>Libreria</button>
+</nav>
+
 <script>
-const catalog=[
-{id:"americans",title:"The Americans",platform:"Disney+",genres:["Thriller","Spionaggio","Drammatico"],desc:"Due agenti sovietici sotto copertura negli Stati Uniti fingono di essere una normale famiglia americana. Una doppia vita sempre più pericolosa.",year:2013,trailer:"",poster:""},
-{id:"snowfall",title:"Snowfall",platform:"Disney+",genres:["Crime","Drammatico"],desc:"Nella Los Angeles degli anni Ottanta, le vite di diversi personaggi si intrecciano mentre il traffico di crack cambia la città.",year:2017,trailer:"",poster:""},
-{id:"sons",title:"Sons of Anarchy",platform:"Disney+",genres:["Crime","Azione","Drammatico"],desc:"Un club motociclistico criminale cerca di proteggere il proprio territorio mentre il protagonista mette in discussione il futuro del gruppo.",year:2008,trailer:"",poster:""},
-{id:"fall",title:"The Fall",platform:"Netflix",genres:["Crime","Thriller","Psicologico"],desc:"Una detective determinata dà la caccia a un assassino seriale che conduce una doppia vita apparentemente normale.",year:2013,trailer:"",poster:""},
-{id:"mindhunter",title:"Mindhunter",platform:"Netflix",genres:["Crime","Thriller","Psicologico"],desc:"Due agenti dell'FBI studiano la psicologia degli assassini seriali per comprendere e anticipare i loro comportamenti.",year:2017,trailer:"",poster:""},
-{id:"daredevil",title:"Daredevil",platform:"Disney+",genres:["Azione","Crime","Drammatico"],desc:"Un avvocato non vedente combatte il crimine di New York anche fuori dal tribunale, affrontando una rete criminale sempre più potente.",year:2015,trailer:"",poster:""},
-{id:"shield",title:"The Shield",platform:"Da verificare",genres:["Crime","Thriller"],desc:"Un gruppo di poliziotti di Los Angeles opera oltre i limiti della legge, tra corruzione, tensione e conseguenze personali.",year:2002,trailer:"",poster:""},
-{id:"topboy",title:"Top Boy",platform:"Netflix",genres:["Crime","Drammatico"],desc:"Nel mondo dello spaccio nei quartieri di Londra, ambizione, lealtà e sopravvivenza si scontrano.",year:2011,trailer:"",poster:""}
+const shows = [
+ {title:"The Americans",genre:"Thriller · Spionaggio",platform:"Disney+",desc:"Due spie sovietiche vivono sotto copertura negli Stati Uniti. Segreti, tensione e una doppia vita pericolosa."},
+ {title:"Snowfall",genre:"Crime · Drammatico",platform:"Disney+",desc:"L'ascesa del traffico di droga a Los Angeles e le vite che ne vengono travolte."},
+ {title:"Mindhunter",genre:"Crime · Psicologico",platform:"Netflix",desc:"Due agenti dell'FBI studiano la mente dei serial killer per capire come anticipare i loro crimini."},
+ {title:"Sons of Anarchy",genre:"Crime · Azione",platform:"Disney+",desc:"Un club motociclistico, legami familiari e un mondo criminale pieno di conflitti."},
+ {title:"The Shield",genre:"Crime · Poliziesco",platform:"Disney+",desc:"Una squadra di poliziotti combatte il crimine oltrepassando continuamente il confine della legalità."},
+ {title:"Top Boy",genre:"Crime · Drammatico",platform:"Netflix",desc:"La lotta per il controllo delle strade di Londra, tra ambizione, lealtà e tradimenti."},
+ {title:"Bodyguard",genre:"Thriller · Politico",platform:"Netflix",desc:"Un veterano viene incaricato di proteggere una politica. Un incarico pieno di tensione."},
+ {title:"The Fall",genre:"Thriller · Crime",platform:"Netflix",desc:"Una detective affronta una caccia psicologica a un assassino che conduce una doppia vita."}
 ];
-const seedSeen=["Breaking Bad","Better Call Saul","Dexter","Game of Thrones","You","The Boys","The Walking Dead","Loki","Prison Break","Lost","From","Hannibal","Ozark","Narcos","Banshee","Dark"];
-const seedRejected=["Suburra","Lupin","Mr. Robot","Peaky Blinders","Stranger Things","Friends"];
-let state=JSON.parse(localStorage.getItem("sh-state")||"null")||{favorites:[],seen:seedSeen.map(title=>({title,rating:null})),rejected:[],current:null,used:[]};
-function save(){localStorage.setItem("sh-state",JSON.stringify(state))}
-function available(){return catalog.filter(s=>!state.seen.some(x=>x.title===s.title)&&!state.rejected.includes(s.title)&&!state.used.includes(s.id))}
-function score(s){let n=0;for(const x of state.seen){if(x.rating>=4){const old=catalog.find(c=>c.title===x.title);if(old)n+=old.genres.filter(g=>s.genres.includes(g)).length*(x.rating-2)}}for(const f of state.favorites){const old=catalog.find(c=>c.title===f);if(old)n+=old.genres.filter(g=>s.genres.includes(g)).length*2}return n}
-function pick(){let a=available();if(!a.length){state.used=[];a=available()}if(!a.length){document.getElementById("card").innerHTML='<div class="empty">Hai esaurito le proposte di questo catalogo. Aggiungeremo altri titoli.</div>';return}a.sort((x,y)=>score(y)-score(x));const top=a.slice(0,Math.min(4,a.length));state.current=top[Math.floor(Math.random()*top.length)].id;state.used.push(state.current);save();render()}
-function render(){const s=catalog.find(x=>x.id===state.current)||catalog[0];if(!state.current)state.current=s.id;const trailer=s.trailer?`<iframe class="trailer" src="${s.trailer}" title="Trailer ${s.title}" allowfullscreen></iframe>`:`<div class="trailer" style="display:grid;place-items:center;color:#aaa;padding:20px;text-align:center">Trailer ufficiale non ancora verificato.<br>Non inseriamo video non attendibili.</div>`;
-document.getElementById("card").innerHTML=`<article class="card"><div class="poster"><span>${s.year} · ${s.platform}</span></div><div class="content"><div class="eyebrow">La tua prossima serie</div><h2>${s.title}</h2><div class="meta">${s.platform} · ${s.genres.join(" / ")}</div><p class="desc">${s.desc}</p><div class="chips">${s.genres.map(g=>`<span class="chip">${g}</span>`).join("")}</div>${trailer}<div class="actions"><button class="like" onclick="like()">♥ Mi piace</button><button onclick="markSeen()">✓ Già visto</button><button class="skip" onclick="reject()">✕ Non mi piace</button><button class="skip" onclick="pick()">Estrai un'altra serie ↻</button></div><p class="notice">Catalogo iniziale dimostrativo. La disponibilità in streaming e i trailer vanno verificati prima di ogni aggiornamento.</p></div></article>`;
-renderLists()}
-function like(){const s=catalog.find(x=>x.id===state.current);if(!state.favorites.includes(s.title))state.favorites.push(s.title);pick()}
-function reject(){const s=catalog.find(x=>x.id===state.current);state.rejected.push(s.title);save();pick()}
-function markSeen(){const s=catalog.find(x=>x.id===state.current);const rating=prompt("Che voto dai a "+s.title+"? Inserisci un numero da 1 a 5.");if(rating===null)return;const n=Number(rating);if(!Number.isInteger(n)||n<1||n>5){alert("Inserisci un voto da 1 a 5.");return}state.seen.push({title:s.title,rating:n});save();pick()}
-function renderLists(){document.getElementById("favoritesList").innerHTML=list(state.favorites.map(title=>({title,sub:"Preferita"})));document.getElementById("seenList").innerHTML=list(state.seen.map(x=>({title:x.title,sub:x.rating?"Voto: "+x.rating+"/5":"Già vista · voto non inserito"})));document.getElementById("rejectedList").innerHTML=list(state.rejected.map(title=>({title,sub:"Esclusa dalle estrazioni"})))}
-function list(items){return items.length?items.map(x=>`<div class="entry"><div><strong>${x.title}</strong><small>${x.sub}</small></div></div>`).join(""):'<div class="empty">Nessun titolo in questa sezione.</div>'}
-document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".tab,.section").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById(b.dataset.tab).classList.add("active")}));
-if(!state.current)pick();else render();
+
+const watched = new Set(["Breaking Bad","Better Call Saul","Dexter","Game of Thrones","You","The Boys","The Walking Dead","Loki","Prison Break","Lost","From","Hannibal","Ozark","Narcos","Banshee","Dark"]);
+const rejected = new Set(["Suburra","Lupin","Mr. Robot","Peaky Blinders","Stranger Things","Friends"]);
+const likes = new Set();
+let current = 0;
+let trailerUrl = "";
+
+function available(){
+ return shows.filter(s=>!watched.has(s.title)&&!rejected.has(s.title));
+}
+function choose(){
+ const list=available();
+ if(!list.length){
+  document.getElementById("heroTitle").textContent="Hai visto tutto!";
+  document.getElementById("heroDesc").textContent="Torna presto per nuove scoperte.";
+  return;
+ }
+ current=Math.floor(Math.random()*list.length);
+ updateHero();
+}
+function updateHero(){
+ const list=available();
+ const s=list[current % list.length];
+ if(!s)return;
+ document.getElementById("heroTitle").textContent=s.title;
+ document.getElementById("heroDesc").textContent=s.desc;
+ document.getElementById("heroMeta").textContent=s.genre+" · "+s.platform;
+ document.getElementById("counter").textContent=list.length+" serie ancora da scoprire";
+}
+function like(){
+ const s=available()[current];
+ if(!s)return;
+ likes.add(s.title);choose();render();
+}
+function seen(){
+ const s=available()[current];
+ if(!s)return;
+ watched.add(s.title);choose();render();
+}
+function skip(){
+ const s=available()[current];
+ if(!s)return;
+ rejected.add(s.title);choose();render();
+}
+function trailerFor(title){
+ return "https://www.youtube.com/results?search_query="+encodeURIComponent(title+" trailer italiano");
+}
+function trailer(){
+ const s=available()[current];
+ if(s)window.open(trailerFor(s.title),"_blank");
+}
+function render(){
+ const q=document.getElementById("search").value.toLowerCase();
+ const list=available().filter(s=>s.title.toLowerCase().includes(q));
+ document.getElementById("grid").innerHTML=list.map(s=>`
+ <div class="card">
+  <div class="poster"><strong>${s.title}</strong></div>
+  <div class="card-info">
+   <b>${s.title}</b>
+   <p>${s.genre} · ${s.platform}</p>
+   <button onclick="window.open('${trailerFor(s.title)}','_blank')">Trailer ↗</button>
+  </div>
+ </div>`).join("");
+}
+function showList(type){
+ const set=type==="likes"?likes:type==="seen"?watched:rejected;
+ const names=[...set];
+ document.getElementById("library").textContent=names.length?names.join(" · "):"La tua lista è ancora vuota.";
+ document.getElementById("library").scrollIntoView({behavior:"smooth",block:"center"});
+}
+choose();
+render();
 </script>
-<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');</script>
-</body></html>
+</body>
+</html>
