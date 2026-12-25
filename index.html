@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.json?v=5">
 <title>Now Series TV DM</title>
 <style>
-:root{--card:#151517;--glass:rgba(34,34,38,.72);--line:rgba(255,255,255,.1);--text:#f5f5f7;--muted:#98989f;--accent:#bf8cff}
+:root{--card:#151517;--glass:rgba(34,34,38,.72);--line:rgba(255,255,255,.1);--text:#f5f5f7;--muted:#98989f;--accent:#fff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#000;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
 button,input{font:inherit;color:inherit}
@@ -28,7 +28,7 @@ h3{font-size:19px;margin:28px 0 12px}
 .muted{color:var(--muted);font-size:13px;line-height:1.5}
 .btn{background:#262629;border-radius:14px;padding:14px 16px;font-weight:600;font-size:15px}
 .btn.primary{background:var(--text);color:#000}
-.btn.accent{background:var(--accent);color:#14061f}
+.btn.accent{background:var(--accent);color:#000}
 .btn:active,.card:active{transform:scale(.97)}
 .row{display:flex;gap:10px;margin:12px 0}.row .btn{flex:1}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px}
@@ -46,7 +46,7 @@ h3{font-size:19px;margin:28px 0 12px}
 .seg button.on{background:#38383c;color:#fff}
 input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px;outline:none;font-size:16px;margin:5px 0}
 .wheel{margin:8px auto;max-width:290px;text-align:center}
-.wheel img{box-shadow:0 20px 60px #7a3cc055;border-radius:24px}
+.wheel img{box-shadow:0 24px 60px #000,0 0 50px #ffffff14;border-radius:24px}
 .wheel.spin img{filter:blur(1.5px);transform:scale(.97)}
 .spinbtn{width:100%;margin-top:16px;border-radius:30px}
 .sheet{position:fixed;inset:0;background:#000;z-index:20;overflow:auto;display:none;padding:calc(14px + env(safe-area-inset-top)) 18px 60px}
@@ -80,19 +80,119 @@ select{background:#262629;color:#fff;border:0;border-radius:12px;padding:12px;fo
 #auth.show{display:block}
 #auth form{max-width:380px;margin:auto}
 #auth .btn{width:100%;margin-top:10px}
+/* ---------- stile TV e animazioni ---------- */
+:root{--ease:cubic-bezier(.22,1,.36,1)}
+h1,h2{font-weight:800}
+.btn,.card,.item,.chips button,nav button,.tag{transition:transform .35s var(--ease),background .25s,color .25s,opacity .25s}
+.btn:active,.card:active,.item:active,.chips button:active,nav button:active{transform:scale(.94)}
+@keyframes up{from{opacity:0;transform:translateY(18px)}}
+@keyframes sheetUp{from{transform:translateY(100%)}}
+@keyframes reveal{from{opacity:0;transform:scale(.9)}}
+@keyframes zoom{from{transform:scale(1.12)}}
+@keyframes spinCard{50%{transform:scale(.9) rotateY(12deg)}}
+.page.active,.sub.on{animation:up .55s var(--ease) both}
+.card,.item{animation:up .5s var(--ease) both}
+.card:nth-child(3n+2),.item:nth-child(2){animation-delay:.06s}
+.card:nth-child(3n),.item:nth-child(3){animation-delay:.12s}
+.sheet.show,#auth.show{animation:sheetUp .5s var(--ease)}
+.wheel{perspective:900px}
+.wheel.spin img{animation:spinCard .28s linear infinite}
+.hero{position:relative;height:min(68vh,580px);border-radius:28px;overflow:hidden;box-shadow:0 0 0 1px var(--line);animation:reveal .7s var(--ease);background:var(--card)}
+.hero>img{width:100%;height:100%;object-fit:cover;display:block;cursor:pointer;animation:zoom 1.6s var(--ease)}
+.hero .over{position:absolute;left:0;right:0;bottom:0;padding:90px 18px 18px;text-align:center;background:linear-gradient(transparent,#000000d9 45%,#000);pointer-events:none}
+.hero .over>*{animation:up .6s var(--ease) .2s both}
+.hero .over a{pointer-events:auto}
+.hero h2{margin:0;font-size:30px;text-shadow:0 2px 20px #000}
+.play{display:block;text-align:center;text-decoration:none;background:#fff;color:#000;border-radius:14px;padding:14px;font-weight:700;font-size:16px;margin-top:10px;transition:transform .35s var(--ease)}
+.play:active{transform:scale(.94)}
+.banner{position:relative;margin:0 -18px;aspect-ratio:16/10;max-height:380px;width:calc(100% + 36px);overflow:hidden}
+.banner img{width:100%;height:100%;object-fit:cover;animation:zoom 1.8s var(--ease)}
+.banner::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,#000)}
+#sheetBody>[data-act=close]{position:sticky;top:0;z-index:2;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-radius:30px;padding:10px 16px;margin-bottom:10px}
+@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+/* ---------- stile TV ---------- */
+body{padding-bottom:calc(115px + env(safe-area-inset-bottom))}
+header{position:absolute;top:0;left:0;right:0;z-index:5;justify-content:flex-end;padding-top:calc(16px + env(safe-area-inset-top))}
+header .icon{width:42px;height:42px;background:var(--glass);border:1px solid var(--line);font-weight:800;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.page>h1{font-size:38px;margin:0 0 16px;padding-top:calc(18px + env(safe-area-inset-top));letter-spacing:-1.2px}
+#home>h1{position:absolute;top:0;z-index:4;text-shadow:0 2px 20px #000}
+#home{animation-name:fade}
+@keyframes fade{from{opacity:0}}
+.cine,.wall{position:relative;margin:0 -18px;overflow:hidden}
+.cine{height:min(76vh,660px);animation:fade .7s var(--ease)}
+.cine>img{width:100%;height:100%;object-fit:cover;object-position:top;cursor:pointer;animation:zoom 1.8s var(--ease)}
+.wall{height:min(74vh,640px)}
+.tilt{position:absolute;top:-12%;left:-20%;width:140%;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;transform:rotate(-7deg)}
+.tilt div{display:flex;flex-direction:column;gap:10px;animation:drift 22s ease-in-out infinite alternate}
+.tilt div:nth-child(even){animation-direction:alternate-reverse}
+.tilt img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:12px;background:var(--card)}
+@keyframes drift{from{transform:translateY(0)}to{transform:translateY(-90px)}}
+.over{position:absolute;left:0;right:0;bottom:0;padding:120px 22px 8px;text-align:center;background:linear-gradient(transparent,#000000d0 45%,#000);pointer-events:none}
+.over>*{animation:up .6s var(--ease) .2s both}
+.over a,.over button{pointer-events:auto}
+.over h2{margin:0;font-size:34px;text-shadow:0 2px 20px #000}
+.brand{font-size:44px;font-weight:900;letter-spacing:-2px;line-height:1}
+.tagline{font-weight:700;font-size:16px;color:#c7c7cc;line-height:1.4;margin:10px 0 16px}
+.actions{display:flex;gap:12px;justify-content:center;align-items:center}
+.actions .stack{flex:1;max-width:300px;display:flex;flex-direction:column;gap:8px}
+.play{border-radius:40px;margin-top:0;padding:16px}
+#sheetBody .play{margin-top:10px}
+button.play{width:100%;border:0;background:#fff;color:#000}
+.info{flex:none;width:52px;height:52px;border-radius:50%;background:#ffffff2b;font:600 22px Georgia,serif;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.shelf-title{display:block;font-size:23px;font-weight:800;letter-spacing:-.5px;margin:30px 0 12px}
+.shelf-title span{color:var(--muted);margin-left:6px}
+.shelf{display:flex;gap:12px;overflow-x:auto;margin:0 -18px;padding:0 18px;scroll-snap-type:x mandatory;scroll-padding:0 18px;scrollbar-width:none}
+.shelf>*{flex:none;scroll-snap-align:start}
+.shelf .card{width:136px}
+.wide{width:78%;max-width:340px;aspect-ratio:16/10;border-radius:16px;overflow:hidden;position:relative;cursor:pointer;background:var(--card)}
+.wide img{width:100%;height:100%;object-fit:cover}
+.wide div{position:absolute;left:0;right:0;bottom:0;padding:40px 14px 12px;background:linear-gradient(transparent,#000d)}
+.wide b{display:block}.wide small{color:#c7c7cc}
+.bar{position:fixed;z-index:10;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:520px;margin:auto;display:flex;gap:10px}
+.bar nav{position:static;flex:1;margin:0;padding:5px;border-radius:36px}
+.bar nav button,.find{padding:7px 0 6px;border-radius:30px;font-size:11px;font-weight:600;color:#f5f5f7}
+.bar svg{display:block;margin:0 auto 2px;width:25px;height:25px;fill:currentColor}
+.bar nav button.on,.find.on{background:#ffffff1f;color:#5ac8fa}
+.find{flex:none;width:64px;height:64px;padding:0;border-radius:50%;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%)}
+.find svg{margin:auto;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+#toast{bottom:115px}
+/* ---------- accesso ---------- */
+#auth{padding:0;z-index:30}
+#auth.show{display:flex;animation:fade .5s var(--ease)}
+#auth .glow{position:fixed;width:80vmax;height:80vmax;border-radius:50%;filter:blur(70px);opacity:.55;pointer-events:none;animation:float 14s ease-in-out infinite alternate}
+#auth .g1{background:radial-gradient(circle,#0a84ff,transparent 65%);top:-30vmax;left:-35vmax}
+#auth .g2{background:radial-gradient(circle,#5865f2,transparent 65%);bottom:-35vmax;right:-35vmax;animation-delay:-7s}
+@keyframes float{to{transform:translate(12vmax,8vmax) scale(1.15)}}
+#auth form{position:relative;width:calc(100% - 32px);max-width:400px;margin:auto;padding:30px 22px 24px;background:#1c1c1ecc;border:1px solid #ffffff1f;border-radius:32px;box-shadow:0 30px 80px #000a;backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);animation:up .7s var(--ease) both;text-align:center}
+#auth .logo-img{width:76px;height:76px;border-radius:19px;box-shadow:0 10px 30px #000c,0 0 0 1px #ffffff26}
+#auth h1{font-size:28px;margin:18px 0 6px}
+#auth .sub2{color:#b5b5bd;font-size:15px;margin:0 0 22px}
+#auth label{display:block;text-align:left;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#b5b5bd;margin:14px 4px 4px}
+#auth input{background:#00000080;border:1px solid #ffffff1a;border-radius:14px;padding:15px;margin:0;transition:border-color .25s,box-shadow .25s}
+#auth input:focus{border-color:#0a84ff;box-shadow:0 0 0 4px #0a84ff40}
+.field{position:relative}
+#auth .field input{padding-right:84px}
+#eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:10px;font-size:13px;font-weight:700;color:#64b5ff}
+#auth #aGo{width:100%;margin-top:22px;border-radius:16px;padding:16px;font-size:16px;color:#fff;background:linear-gradient(135deg,#0a84ff,#5865f2);box-shadow:0 10px 30px #0a84ff55}
+#aGo:disabled{opacity:.6}
+#aMsg{color:#ff8a80;min-height:20px;margin:12px 0 4px}
+.switch{color:#b5b5bd;font-size:14px}
+.switch button{color:#64b5ff;font-weight:700;font-size:14px;padding:6px}
+.hint{color:#77777f;font-size:12px;margin:14px 0 0}
 </style>
 </head>
 <body>
 <header>
-  <div class="logo">Now Series TV <span>DM</span></div>
-  <button class="icon" data-act="settings" aria-label="Impostazioni">⚙︎</button>
+  <button class="icon" data-act="settings" id="avatar" aria-label="Il mio account">DM</button>
 </header>
 
 <main>
   <section class="page active" id="home">
-    <h1>Cosa guardiamo?</h1>
-    <div class="chips" id="moods"></div>
+    <h1>Home</h1>
     <div id="roulette"></div>
+    <h3>Che serata è?</h3>
+    <div class="chips" id="moods"></div>
+    <div id="shelves"></div>
   </section>
   <section class="page" id="catalog">
     <h1>Catalogo</h1>
@@ -138,23 +238,32 @@ select{background:#262629;color:#fff;border:0;border-radius:12px;padding:12px;fo
   </footer>
 </main>
 
+<div class="bar">
 <nav>
-  <button class="on" data-page="home"><span>◎</span>Roulette</button>
-  <button data-page="together"><span>⚭</span>Insieme</button>
-  <button data-page="catalog"><span>⌕</span>Catalogo</button>
-  <button data-page="discover"><span>★</span>Scopri</button>
-  <button data-page="mine"><span>♥</span>Le mie</button>
+  <button class="on" data-page="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 11H5v9h5v-6h4v6h5v-9h2.5z"/></svg>Home</button>
+  <button data-page="together"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.5"/><circle cx="17" cy="9" r="3"/><path d="M1.5 20c0-4 3-6.5 6.5-6.5s6.500 2.500 6.500 6.500zM15.500 20c0-2.500-.8-4.300-2-5.600 3.800-1.800 9 .4 9 5.600z"/></svg>Insieme</button>
+  <button data-page="discover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.5 2.900 6 6.600.9-4.800 4.600 1.200 6.500L12 17.400l-5.900 3.100 1.200-6.500L2.500 9.400l6.600-.9z"/></svg>Scopri</button>
+  <button data-page="mine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v2H6zM4 6h16v2H4zM3 10h18v12H3z"/></svg>Libreria</button>
 </nav>
+<button class="find" data-page="catalog" aria-label="Cerca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5"/></svg></button>
+</div>
 <div class="sheet" id="sheet"><div class="wrap" id="sheetBody"></div></div>
-<div id="auth"><form id="authForm">
-  <h1>Now Series TV <span style="color:var(--accent)">DM</span></h1>
-  <div class="seg"><button type="button" class="on" id="tabLogin">Accedi</button><button type="button" id="tabReg">Registrati</button></div>
-  <input id="aName" placeholder="Nome utente" autocomplete="username" autocapitalize="none" autocorrect="off" required>
-  <input id="aPass" type="password" placeholder="Password" autocomplete="current-password" required>
-  <input id="aInvite" type="password" placeholder="Codice invito" autocomplete="off" style="display:none">
-  <button class="btn primary" id="aGo">Accedi</button>
-  <p class="muted" id="aMsg"></p>
-  <p class="muted">Ricorda la password: non si può recuperare.</p>
+<div id="auth">
+<div class="glow g1"></div><div class="glow g2"></div>
+<form id="authForm">
+  <img class="logo-img" src="icon-192.png?v=5" alt="">
+  <h1 id="aTitle">Bentornato!</h1>
+  <p class="sub2" id="aSub">Accedi a Now Series TV DM.</p>
+  <label for="aName">Nome utente</label>
+  <input id="aName" autocomplete="username" autocapitalize="none" autocorrect="off" required>
+  <label for="aPass">Password</label>
+  <div class="field"><input id="aPass" type="password" autocomplete="current-password" required><button type="button" id="eye">Mostra</button></div>
+  <div id="invBox" style="display:none"><label for="aInvite">Codice invito</label>
+    <input id="aInvite" type="password" autocomplete="off" autocapitalize="none" autocorrect="off"></div>
+  <button class="btn" id="aGo">Accedi</button>
+  <p class="muted" id="aMsg" role="alert"></p>
+  <div class="switch"><span id="aAsk">Non hai un account?</span> <button type="button" id="aSwitch">Registrati</button></div>
+  <p class="hint">Ricorda la password: non si può recuperare.</p>
 </form></div>
 <div id="toast"></div>
 
@@ -206,7 +315,7 @@ async function doSync() {
       const before = changes, r = await api(SERVER + "/data");
       if (!r.ok || before !== changes) return;
       const j = await r.json();
-      if (j.rev !== db.rev) { replace(j.data); db.rev = j.rev; store(); if (pageNow === "mine") renderMine(); }
+      if (j.rev !== db.rev) { replace(j.data); db.rev = j.rev; store(); if (pageNow === "mine") renderMine(); if (pageNow === "home") renderShelves(); }
       return;
     }
     for (let i = 0; i < 3; i++) {
@@ -225,9 +334,15 @@ let registering = false;
 function showAuth() { closeSheet(); $("auth").classList.add("show"); }
 function setMode(reg) {
   registering = reg;
-  $("tabReg").classList.toggle("on", reg); $("tabLogin").classList.toggle("on", !reg);
-  $("aInvite").style.display = reg ? "" : "none"; $("aGo").textContent = reg ? "Crea account" : "Accedi";
-  $("aPass").autocomplete = reg ? "new-password" : "current-password"; $("aMsg").textContent = "";
+  $("invBox").style.display = reg ? "" : "none";
+  $("aTitle").textContent = reg ? "Crea un account" : "Bentornato!";
+  $("aSub").textContent = reg ? "Ti serve il codice invito di un amico." : "Accedi a Now Series TV DM.";
+  $("aGo").textContent = reg ? "Continua" : "Accedi";
+  $("aAsk").textContent = reg ? "Hai già un account?" : "Non hai un account?";
+  $("aSwitch").textContent = reg ? "Accedi" : "Registrati";
+  $("aPass").autocomplete = reg ? "new-password" : "current-password";
+  $("aPass").placeholder = reg ? "Almeno 8 caratteri" : "";
+  $("aMsg").textContent = "";
 }
 // la password non lascia il telefono in chiaro
 async function derive(name, pass) {
@@ -336,6 +451,32 @@ async function findTrailer(show) {
   return k ? { key: k, lang: "Video disponibile" } : null;
 }
 
+/* ---------- Dove guardarla ---------- */
+function watchLinks(s) {
+  const q = encodeURIComponent(s.name);
+  return platforms(s["watch/providers"]).map(p => p === "Netflix"
+    ? `<a class="play" data-netflix="${s.id}" href="https://www.netflix.com/search?q=${q}" target="_blank" rel="noopener">▶ Guarda su Netflix</a>`
+    : `<a class="play" data-copy="${esc(s.name)}" href="https://www.disneyplus.com/search" target="_blank" rel="noopener">▶ Apri Disney+</a>`).join("");
+}
+// se esiste il codice Netflix della serie, il pulsante porta direttamente alla sua pagina
+async function upgradeLinks(s) {
+  const q = s.external_ids?.wikidata_id;
+  if (!q || !platforms(s["watch/providers"]).includes("Netflix")) return;
+  try {
+    const ck = "wd:" + q;
+    if (!cache.has(ck)) {
+      const j = await (await fetch("https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&property=P1874&entity=" + encodeURIComponent(q))).json();
+      cache.set(ck, j.claims?.P1874?.[0]?.mainsnak?.datavalue?.value || "");
+    }
+    const id = cache.get(ck);
+    if (/^\d+$/.test(id)) document.querySelectorAll(`[data-netflix="${s.id}"]`).forEach(a => a.href = "https://www.netflix.com/title/" + id);
+  } catch (e) {}
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-copy]");
+  if (a) navigator.clipboard?.writeText(a.dataset.copy).then(() => toast("Titolo copiato: incollalo nella ricerca di Disney+."), () => {});
+});
+
 /* ---------- Scheda serie ---------- */
 async function details(id) {
   const s = await tmdb("/tv/" + id, {
@@ -362,10 +503,12 @@ async function openShow(id) {
     const where = platforms(s["watch/providers"]);
     $("sheetBody").innerHTML = `
       <button class="btn" data-act="close">‹ Indietro</button>
+      <div class="banner"><img src="${img(s.backdrop_path || shots[0]?.file_path || s.poster_path, "w780")}" alt=""></div>
       <h2>${esc(s.name)}</h2>
       <p class="muted">${esc((s.first_air_date || "").slice(0, 4))} · ${s.number_of_seasons || "?"} stagioni · ${esc(where.join(" e ") || "Non disponibile ora su Netflix o Disney+ Italia")}</p>
       <div>${(s.genres || []).map(g => `<span class="tag">${esc(g.name)}</span>`).join("")}</div>
       <p style="line-height:1.55">${esc(s.overview || "Trama non disponibile.")}</p>
+      ${watchLinks(s)}
       <h3>Trailer</h3>
       ${trailer ? `<iframe class="video" src="https://www.youtube-nocookie.com/embed/${esc(trailer.key)}?playsinline=1&hl=it" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay;encrypted-media;picture-in-picture" allowfullscreen></iframe><p class="muted">${trailer.lang}</p>`
         : `<p class="muted">Nessun trailer trovato.</p>`}
@@ -387,6 +530,7 @@ async function openShow(id) {
         <button class="btn" data-act="discard">Non mi piace</button>
         <button class="btn accent" data-act="next">Estrai un'altra</button>
       </div>`;
+    upgradeLinks(s);
     fillEpisodes(db.progress[s.id]?.e || 1);
     $("pSeason").addEventListener("change", () => fillEpisodes(1));
   } catch (e) {
@@ -458,26 +602,67 @@ async function spin() {
 }
 
 function renderRoulette(loading) {
-  if (loading || !picked) {
-    $("roulette").innerHTML = `<div class="wheel"><img class="poster" src="${NOIMG}" alt=""><h2>${esc(loading || "Pronto?")}</h2>
-      ${loading ? "" : '<button class="btn primary spinbtn" data-act="spin">Gira la roulette</button>'}</div>`;
+  $("avatar").textContent = db.user ? db.user[0].toUpperCase() : "DM";
+  if (loading) {
+    $("roulette").innerHTML = `<div class="wheel" style="padding-top:110px"><img class="poster" src="${NOIMG}" alt=""><h2>${esc(loading)}</h2></div>`;
+    return;
+  }
+  renderShelves();
+  if (!picked) {
+    $("roulette").innerHTML = `<div class="wall"><div class="tilt" id="tilt"></div><div class="over">
+      <div class="brand">Now Series TV</div>
+      <p class="tagline">La tua prossima serie su Netflix e Disney+, scelta in base ai tuoi gusti.</p>
+      <div class="actions"><div class="stack"><button class="play" data-act="spin">Gira la roulette</button></div></div></div></div>`;
+    fillWall();
     return;
   }
   const s = picked.d;
   $("roulette").innerHTML = `
-    <div class="wheel">
-      <img class="poster" src="${img(s.poster_path, "w500")}" alt="${esc(s.name)}" data-id="${s.id}">
-      <h2>${esc(s.name)}</h2>
-      <p class="muted">${esc(platforms(s["watch/providers"]).join(" · "))}${picked.because ? "<br>Perché ti è piaciuta " + esc(picked.because) : ""}</p>
+    <div class="cine">
+      <img src="${img(s.poster_path, "w780")}" alt="${esc(s.name)}" data-id="${s.id}">
+      <div class="over">
+        <h2>${esc(s.name)}</h2>
+        <p class="tagline">${esc([(s.first_air_date || "").slice(0, 4), ...(s.genres || []).slice(0, 2).map(g => g.name)].filter(Boolean).join(" · "))}${picked.because ? "<br>Perché ti è piaciuta " + esc(picked.because) : ""}</p>
+        <div class="actions"><div class="stack">${watchLinks(s)}</div><button class="info" data-id="${s.id}" aria-label="Trailer e scheda">i</button></div>
+      </div>
     </div>
     <p class="muted" style="text-align:center">${esc((s.overview || "").slice(0, 190))}${(s.overview || "").length > 190 ? "…" : ""}</p>
-    <div class="row"><button class="btn accent" data-id="${s.id}">▶ Trailer e scheda</button></div>
+    <div class="row"><button class="btn" data-id="${s.id}">Trailer e scheda</button><button class="btn" data-act="spin">Estrai un'altra</button></div>
     <div class="row">
       <button class="btn" data-act="discardPick">Non mi piace</button>
       <button class="btn" data-act="watchPick">+ Da guardare</button>
       <button class="btn" data-act="seenPick">Già vista</button>
-    </div>
-    <div class="row"><button class="btn primary" data-act="spin">Estrai un'altra serie</button></div>`;
+    </div>`;
+  upgradeLinks(s);
+}
+
+/* ---------- Home: parete e file da scorrere ---------- */
+async function fillWall() {
+  if (!db.token) return;
+  try {
+    const list = (await discover("all", 1)).results.filter(x => x.poster_path);
+    const el = $("tilt");
+    if (el && list.length) el.innerHTML = [0, 1, 2, 3].map(c => `<div>${[0, 1, 2, 3, 4].map(i => `<img src="${img(list[(c * 5 + i) % list.length].poster_path)}" alt="">`).join("")}</div>`).join("");
+  } catch (e) {}
+}
+let shelfToken = 0;
+async function renderShelves() {
+  const token = ++shelfToken;
+  if (!db.token) { $("shelves").innerHTML = ""; return; }
+  const title = (t, v) => `<button class="shelf-title" data-act="goto" data-v="${v}">${t}<span>›</span></button>`;
+  const shelf = (t, v, html) => html ? title(t, v) + `<div class="shelf">${html}</div>` : "";
+  const recent = o => Object.values(o).sort((a, b) => b.at - a.at).slice(0, 12);
+  const going = await Promise.all(recent(db.progress).map(async x => {
+    let pic = x.poster;
+    try { pic = (await tmdb("/tv/" + x.id)).backdrop_path || pic; } catch (e) {}
+    return `<div class="wide" data-id="${x.id}"><img src="${img(pic, "w780")}" alt="" loading="lazy"><div><b>${esc(x.name)}</b><small>Stagione ${x.s} · Episodio ${x.e}</small></div></div>`;
+  }));
+  const popular = async f => { try { return (await discover(f, 1)).results.filter(x => !excluded(x.id) && x.poster_path).slice(0, 12).map(card).join(""); } catch (e) { return ""; } };
+  const [netflix, disney] = await Promise.all([popular("netflix"), popular("disney")]);
+  if (token !== shelfToken) return;
+  const later = recent(db.watch).map(x => card({ id: x.id, name: x.name, poster_path: x.poster, first_air_date: x.year })).join("");
+  $("shelves").innerHTML = shelf("Continua a guardare", "progress", going.join("")) + shelf("Da guardare", "watch", later) +
+    shelf("Popolari su Netflix", "catalog", netflix) + shelf("Popolari su Disney+", "catalog", disney);
 }
 
 /* ---------- Azioni ---------- */
@@ -771,9 +956,10 @@ let pageNow = "home";
 function goPage(id) {
   pageNow = id;
   document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === id));
-  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.page === id));
+  document.querySelectorAll(".bar [data-page]").forEach(b => b.classList.toggle("on", b.dataset.page === id));
 }
 function refreshPage(reset) {
+  if (pageNow === "home") renderShelves();
   if (pageNow === "mine") renderMine();
   if (pageNow === "together" && !people.length) setPeople(3);
   if (pageNow === "catalog" && (reset || !lists.catalog.page)) loadCatalog(true);
@@ -824,6 +1010,7 @@ document.addEventListener("click", e => {
   if (act === "group") group();
   if (act === "addSeen") { $("addSeen").value = ""; $("addHits").innerHTML = ""; const x = found[v]; askRating({ ...x, genres: (x.genre_ids || []).map(id => ({ id })) }); el.blur(); }
   if (act === "backup") backup();
+  if (act === "goto") { if (v !== "catalog") mineTab = v; goPage(v === "catalog" ? "catalog" : "mine"); refreshPage(); window.scrollTo(0, 0); }
 });
 
 let searchTimer;
@@ -833,8 +1020,11 @@ setInterval(() => { if (pageNow === "mine") renderTrash(); else purge(); }, 6000
 function renderMoods() { tabs("moods", Object.entries(MOODS).map(([k, m]) => [k, m[0]]), mood, "mood"); }
 bindSearch($("addSeen"), $("addHits"), "addSeen", 0);
 $("authForm").addEventListener("submit", submitAuth);
-$("tabLogin").addEventListener("click", () => setMode(false));
-$("tabReg").addEventListener("click", () => setMode(true));
+$("aSwitch").addEventListener("click", () => setMode(!registering));
+$("eye").addEventListener("click", () => {
+  const show = $("aPass").type === "password";
+  $("aPass").type = show ? "text" : "password"; $("eye").textContent = show ? "Nascondi" : "Mostra";
+});
 document.addEventListener("visibilitychange", () => sync());
 window.addEventListener("online", () => sync());
 purge(); renderSegments(); renderMoods(); renderRoulette();
