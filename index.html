@@ -229,6 +229,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 .rev-head{display:flex;gap:12px;align-items:center}
 .rev-av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#38383c}
 .rev-card .rev-pro{color:#7ee08a}.rev-card .rev-con{color:#ff9d96}
+.rev-card .rev-ceo{display:inline-block;background:#ff453a22;color:#ff6b61;border-radius:20px;padding:6px 12px;font-size:13px;font-weight:700}
 .rev-actions{display:flex;gap:8px;margin:12px 0 4px}
 .rev-actions button{border-radius:20px;background:#2c2c2e;padding:8px 14px;font-size:13px;font-weight:600}
 .rev-actions button.on{color:#ff453a}
@@ -493,7 +494,7 @@ async function logout() {
   await linkDevice("/push-forget");
   try { await api(SERVER + "/logout", { method: "POST" }); } catch (e) {}
   replace({}); delete db.token; delete db.user; delete db.owner; delete db.rev; delete db.base; store(); renderAvatar();
-  picked = null; renderRoulette(); goPage("home"); renderNews(); recs = []; renderRecs(); showAuth();
+  picked = null; renderRoulette(); goPage("home"); renderNews(); recs = []; ceoLikes = []; renderRecs(); showAuth();
 }
 let toastTimer;
 function toast(t) {
@@ -977,7 +978,7 @@ function fillEpisodes(sel) {
     `<option value="${i + 1}" ${i + 1 === sel ? "selected" : ""}>Episodio ${i + 1}</option>`).join("");
 }
 /* ---------- Consigli tra amici ---------- */
-let recs = [];
+let recs = [], ceoLikes = [];
 const post = (path, body) => api(SERVER + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 // collega (o scollega) le notifiche di questo dispositivo al mio account
 async function linkDevice(path = "/push-device") {
@@ -988,7 +989,11 @@ async function linkDevice(path = "/push-device") {
   } catch (e) {}
 }
 function renderRecs() {
-  $("recs").innerHTML = recs.map(r => `<article class="rec">
+  $("recs").innerHTML = ceoLikes.map(c => `<article class="rec">
+    <p><b>❤️ La tua recensione è piaciuta al CEO!</b></p>
+    <p class="muted">${esc(c.title)}</p>
+    <div class="row"><button class="btn" data-id="${+c.show}">Apri</button><button class="btn" data-act="ceoSeen" data-n="${+c.id}">Ok</button></div>
+  </article>`).join("") + recs.map(r => `<article class="rec">
     <div class="rec-top">
       <button data-id="${+r.show}" aria-label="Apri ${esc(r.title)}"><img src="${esc(img(r.poster))}" alt=""></button>
       <div class="rec-info">
@@ -1001,7 +1006,8 @@ function renderRecs() {
   </article>`).join("");
 }
 async function loadRecs() {
-  if (!db.token) { recs = []; return renderRecs(); }
+  if (!db.token) { recs = []; ceoLikes = []; return renderRecs(); }
+  loadCeoLikes();
   const user = db.user;
   try {
     const r = await api(SERVER + "/recommendations");
@@ -1415,6 +1421,21 @@ function markSeen(id) {
   renderNews();
 }
 
+async function loadCeoLikes() {
+  const user = db.user;
+  try {
+    const r = await api(SERVER + "/ceo-likes");
+    if (!r.ok) return;
+    const j = await r.json();
+    if (db.user === user) { ceoLikes = j.likes; renderRecs(); }
+  } catch (e) {}
+}
+async function ceoSeen(id) {
+  try {
+    if (!(await post("/ceo-seen", { id })).ok) throw 0;
+    ceoLikes = ceoLikes.filter(x => x.id !== id); renderRecs();
+  } catch (e) { toast("Server non raggiungibile."); }
+}
 /* ---------- Notifiche ---------- */
 const NOTIFY = "https://notifiche.denforgeyt.workers.dev";
 const canPush = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -1510,6 +1531,7 @@ document.addEventListener("click", e => {
   if (act === "revLike") reviewPost("/review-like", { id: +n });
   if (act === "revDel") reviewPost("/review-delete", { id: +n });
   if (act === "revReply") reviewPost("/review-reply", { id: +n, text: $("reply" + n).value });
+  if (act === "ceoSeen") ceoSeen(+n);
   if (act === "recPick") $("recTo").value = v;
   if (act === "recSend") sendRec();
   if (act === "recAdd") dropRec(+n, true);
@@ -1583,6 +1605,7 @@ async function loadReviews(show) {
       <div class="rev-head"><span class="rev-av">${esc(String(x.name || "?").slice(0, 1).toUpperCase())}</span><div><b>${esc(x.name)}</b><div class="stars">${stars(x.stars)}</div></div></div>
       ${x.body ? `<p>${esc(x.body)}</p>` : ""}
       ${x.pro ? `<p class="rev-pro">👍 ${esc(x.pro)}</p>` : ""}${x.con ? `<p class="rev-con">👎 ${esc(x.con)}</p>` : ""}
+      ${x.ceo ? '<p class="rev-ceo">❤️ Piaciuta al CEO</p>' : ""}
       <div class="rev-actions"><button class="${x.liked ? "on" : ""}" data-act="revLike" data-n="${+x.id}">♥ ${+x.likes}</button>${x.mine ? `<button data-act="revDel" data-n="${+x.id}">Elimina</button>` : ""}</div>
       <details><summary>${x.replies.length ? "Risposte (" + x.replies.length + ")" : "Rispondi"}</summary>
         ${x.replies.map(y => `<p class="muted"><b>${esc(y.name)}:</b> ${esc(y.body)}</p>`).join("")}

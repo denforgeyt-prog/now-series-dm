@@ -11,12 +11,14 @@ async function consiglio() {
     const r = await fetch(SERVER + "/push-info", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ endpoint: sub.endpoint }) });
     const j = await r.json();
-    return j.sender ? j : null;
+    return j.sender || j.ceoLike ? j : null;
   } catch (err) { return null; }
 }
 
 self.addEventListener("push", e => e.waitUntil((async () => {
   const c = await consiglio();
+  if (c && c.ceoLike) return self.registration.showNotification("❤️ Piaciuta al CEO!",
+    { body: "La tua recensione di " + c.title + " è piaciuta al CEO dell'app.", icon: "icon-192.png" });
   if (c) return self.registration.showNotification("🍿 " + c.sender + (c.movie ? " ti ha consigliato un film" : " ti ha consigliato una serie"),
     { body: c.title + ": vai subito a scoprirla!", icon: "icon-192.png" });
 
