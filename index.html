@@ -209,7 +209,8 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 /* ---------- selettori piattaforme e tipo in Home ---------- */
 #recs:empty+#platBar{margin-top:calc(env(safe-area-inset-top) + 70px)}
 #platBar,#typeBar{flex-wrap:wrap;justify-content:center;overflow:visible}
-#platBar button,#typeBar button{padding:11px 16px;font-size:14px;background:#2c2c2e;color:#fff;border:1px solid #ffffff33}
+#platBar,#typeBar{gap:6px}
+#platBar button,#typeBar button{padding:6px 10px;font-size:12px;background:#2c2c2e;color:#fff;border:1px solid #ffffff33}
 #platBar button.on,#typeBar button.on{background:#fff;color:#000;border-color:#fff}
 #typeBar{margin-bottom:6px}
 #home .wall{height:min(60vh,600px)}
@@ -258,7 +259,8 @@ button.play{width:100%;border:0;background:#fff;color:#000}
     </div>
   </section>
   <section class="page" id="mine">
-    <h1>Le mie serie</h1>
+    <h1 id="mineTitle">Le mie serie</h1>
+    <div class="seg" id="mineKindBar"></div>
     <div id="newEps"></div>
     <div class="chips" id="mineTabs"></div>
     <div class="sub" id="watch"><div id="watchList"></div></div>
@@ -268,7 +270,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
       <div id="addHits"></div>
       <p class="muted">Dal tuo voto più alto al più basso.</p><div id="seenList"></div>
     </div>
-    <div class="sub" id="trash"><p class="muted">Hai 24 ore per recuperarle.</p><div id="trashList"></div></div>
+    <div class="sub" id="trash"><p class="muted">Hai 24 ore per recuperare i titoli scartati.</p><div id="trashList"></div></div>
   </section>
   <footer>
     Now Series TV DM<br><b>CEO: Denis Maggiora</b><br>
@@ -890,19 +892,19 @@ function purge() {
   if (changed) save();   // l'id resta in db.blocked: non tornerà più
 }
 function renderSeen() {
-  const all = Object.values(db.seen).sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+  const all = ofKind(db.seen).sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
   $("seenList").innerHTML = all.map((s, i) => `<div class="item" data-id="${s.id}"><b class="muted">${i + 1}</b>
     <img src="${img(s.poster, "w185")}" alt=""><div><b>${esc(s.name)}</b><div class="stars">${stars(s.rating)}</div></div></div>`).join("")
-    || '<p class="muted">Ancora nessuna serie vista.</p>';
+    || `<p class="muted">${mineKind === "movie" ? "Ancora nessun film visto." : "Ancora nessuna serie vista."}</p>`;
 }
 function renderTrash() {
   purge();
-  $("trashList").innerHTML = Object.values(db.trash).sort((a, b) => b.at - a.at).map(s => {
+  $("trashList").innerHTML = ofKind(db.trash).sort((a, b) => b.at - a.at).map(s => {
     const min = Math.ceil((DAY - (Date.now() - s.at)) / 60000);
     return `<div class="item" data-id="${s.id}"><img src="${img(s.poster, "w185")}" alt=""><div><b>${esc(s.name)}</b>
       <p class="muted" style="margin:3px 0">Ancora ${Math.floor(min / 60)} h ${min % 60} min</p></div>
       <button class="btn" data-act="restore" data-rid="${s.id}">Recupera</button></div>`;
-  }).join("") || '<p class="muted">Nessuna serie scartata nelle ultime 24 ore.</p>';
+  }).join("") || `<p class="muted">${mineKind === "movie" ? "Nessun film scartato" : "Nessuna serie scartata"} nelle ultime 24 ore.</p>`;
 }
 
 /* ---------- Impostazioni ---------- */
@@ -1054,15 +1056,23 @@ async function nextEpisode(id) {
 const row = (x, note, button = "") => `<div class="item" data-id="${x.id}"><img src="${img(x.poster || x.poster_path, "w185")}" alt="" loading="lazy">
   <div><b>${esc(x.name)}</b><p class="muted" style="margin:3px 0">${esc(note)}</p></div>${button}</div>`;
 
-let mineTab = "watch", discoverTab = "news";
+let mineTab = "watch", mineKind = "tv", discoverTab = "news";
+// i film hanno id negativo, le serie positivo
+const ofKind = o => Object.values(o).filter(x => (x.id < 0) === (mineKind === "movie"));
 function tabs(el, items, on, act) {
   $(el).innerHTML = items.map(([v, l]) => `<button class="${v === on ? "on" : ""}" data-act="${act}" data-v="${v}">${l}</button>`).join("");
 }
 function renderMine() {
-  tabs("mineTabs", [["watch", "Da guardare"], ["progress", "In corso"], ["seen", "Viste"], ["trash", "Scartate"]], mineTab, "mineTab");
+  const film = mineKind === "movie";
+  if (film && mineTab === "progress") mineTab = "watch";
+  $("mineTitle").textContent = film ? "I miei film" : "Le mie serie";
+  tabs("mineKindBar", [["tv", "Serie TV"], ["movie", "Film"]], mineKind, "mineKind");
+  $("newEps").style.display = film ? "none" : "";
+  $("addSeen").placeholder = film ? "Aggiungi un film già visto" : "Aggiungi una serie già vista (anche HBO, Prime…)";
+  tabs("mineTabs", [["watch", "Da guardare"], ...(film ? [] : [["progress", "In corso"]]), ["seen", film ? "Visti" : "Viste"], ["trash", film ? "Scartati" : "Scartate"]], mineTab, "mineTab");
   ["watch", "progress", "seen", "trash"].forEach(t => $(t).classList.toggle("on", t === mineTab));
   const recent = o => Object.values(o).sort((a, b) => b.at - a.at);
-  $("watchList").innerHTML = recent(db.watch).map(x => row(x, x.year)).join("") || '<p class="muted">Salva qui le serie che ti ispirano.</p>';
+  $("watchList").innerHTML = ofKind(db.watch).sort((a, b) => b.at - a.at).map(x => row(x, x.year)).join("") || `<p class="muted">Salva qui ${film ? "i film" : "le serie"} che ti ispirano.</p>`;
   $("progressList").innerHTML = recent(db.progress).map(x => row(x, "Stagione " + x.s + " · Episodio " + x.e,
     `<button class="btn" data-act="plus" data-rid="${x.id}">+1</button>`)).join("") || '<p class="muted">Apri una serie e segna a che punto sei.</p>';
   renderSeen(); renderTrash();
@@ -1106,7 +1116,7 @@ function bindSearch(input, box, act, person) {
     if (q.length < 2) { box.innerHTML = ""; return; }
     timer = setTimeout(async () => {
       try {
-        const j = await tmdb("/search/tv", { query: q });
+        const j = await tmdb(act === "addSeen" && mineKind === "movie" ? "/search/movie" : "/search/tv", { query: q });
         if (n !== seq) return;
         box.innerHTML = j.results.slice(0, 5).map(x => { found[x.id] = x;
           return `<button class="hit" data-act="${act}" data-v="${x.id}" data-p="${person}">${esc(x.name)} <span class="muted">${esc((x.first_air_date || "").slice(0, 4))}</span></button>`; }).join("")
@@ -1475,6 +1485,7 @@ document.addEventListener("click", e => {
   if (act === "saveProgress") { saveProgress(current); if (picked?.d.id === current.id && db.progress[current.id]) { picked = null; renderRoulette(); } }
   if (act === "plus") nextEpisode(rid);
   if (act === "mineTab") { mineTab = v; renderMine(); }
+  if (act === "mineKind") { mineKind = v; $("addSeen").value = ""; $("addHits").innerHTML = ""; renderMine(); }
   if (act === "discoverTab") { discoverTab = v; renderDiscover(); }
   if (act === "howMany") setPeople(+v);
   if (act === "addShow") { const list = people[+p].shows; if (list.length < 3 && !list.some(x => x.id === +v)) list.push(found[v]); renderPeople(); }
@@ -1490,7 +1501,7 @@ document.addEventListener("click", e => {
   if (act === "pushOn") pushOn();
   if (act === "pushOff") pushOff();
   if (act === "duel") chooseDuel(+v);
-  if (act === "goto") { if (v !== "catalog") mineTab = v; goPage(v === "catalog" ? "catalog" : "mine"); refreshPage(); window.scrollTo(0, 0); }
+  if (act === "goto") { if (v !== "catalog") { mineTab = v; if (v === "progress") mineKind = "tv"; } goPage(v === "catalog" ? "catalog" : "mine"); refreshPage(); window.scrollTo(0, 0); }
 });
 
 let searchTimer;
