@@ -245,7 +245,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
     <div id="recs"></div>
     <div class="chips" id="platBar"></div><div class="chips" id="typeBar"></div>
     <div id="roulette"></div>
-    <div class="row"><button class="btn" data-act="game">🏆 Qual è la tua serie preferita?</button></div>
+    <div class="row"><button class="btn" id="gameBtn" data-act="game">🏆 Qual è la tua serie preferita?</button></div>
     <h3>Che serata è?</h3>
     <div class="chips" id="moods"></div>
     <div id="shelves"></div>
@@ -1300,23 +1300,38 @@ const PROFILES = {
   10765: ["Il sognatore", "La realtà ti sta stretta: ti piace immaginare altri mondi.", "Loki (Loki)", "Undici (Stranger Things)"],
   16: ["Lo spirito libero", "Hai fantasia e non ti importa cosa è \"da grandi\".", "Trevor Belmont (Castlevania)", "Bart Simpson (I Simpson)"]
 };
+// personaggi per il gioco dei film, stessi generi dei profili
+const FILM_WHO = {
+  10759: ["Indiana Jones (Indiana Jones)", "Furiosa (Mad Max: Fury Road)"],
+  35: ["Ferris Bueller (Una pazza giornata di vacanza)", "Drugo (Il grande Lebowski)"],
+  80: ["Michael Corleone (Il padrino)", "Danny Ocean (Ocean's Eleven)"],
+  18: ["Forrest Gump (Forrest Gump)", "Andy Dufresne (Le ali della libertà)"],
+  9648: ["Benoit Blanc (Cena con delitto)", "Clarice Starling (Il silenzio degli innocenti)"],
+  10765: ["Neo (Matrix)", "Luke Skywalker (Star Wars)"],
+  16: ["Remy (Ratatouille)", "Shrek (Shrek)"]
+};
+// i film usano altri codici di genere: li riporto a quelli delle serie
+const FILM_GENRE = { 28: 10759, 12: 10759, 878: 10765, 14: 10765 };
 async function startGame() {
+  // con "Entrambi" il gioco resta quello delle serie
+  const film = myType() === "movie";
+  const sameKind = x => (x.id < 0) === film;
   const token = ++openToken;
   $("sheet").classList.add("show"); $("sheet").scrollTop = 0;
   $("sheetBody").innerHTML = '<button class="btn" data-act="close">‹ Indietro</button><p class="muted">Preparo le sfide…</p>';
   try {
     const mix = a => a.map(x => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-    const seen = mix(Object.values(db.seen)).sort((a, b) => (b.rating || 0) - (a.rating || 0));
-    const mine = [...Object.values(db.progress), ...seen].slice(0, 16);
+    const seen = mix(Object.values(db.seen).filter(sameKind)).sort((a, b) => (b.rating || 0) - (a.rating || 0));
+    const mine = [...Object.values(db.progress).filter(sameKind), ...seen].slice(0, 16);
     let pool = mine;
     if (pool.length < 8) {
-      const extra = (await discover("all", 1)).results.filter(x => x.poster_path && !excluded(x.id))
+      const extra = (await discover("all", 1, {}, film ? "movie" : "tv")).results.filter(x => x.poster_path && !excluded(x.id))
         .map(x => ({ id: x.id, name: x.name, poster: x.poster_path, genres: x.genre_ids || [] }));
       pool = pool.concat(extra).slice(0, 8);
     }
     if (token !== openToken) return;
-    if (pool.length < 7) throw new Error("Servono più serie: segnane qualcuna come vista e riprova.");
-    game = { list: pool.map(x => ({ ...x, pts: 1000, played: 0 })), asked: new Set(), genres: {}, n: 0,
+    if (pool.length < 7) throw new Error(film ? "Servono più film: segnane qualcuno come visto e riprova." : "Servono più serie: segnane qualcuna come vista e riprova.");
+    game = { film, list: pool.map(x => ({ ...x, pts: 1000, played: 0 })), asked: new Set(), genres: {}, n: 0,
       total: pool.length > 10 ? 20 : 15, filled: mine.length < 8 };
     nextDuel();
   } catch (e) {
@@ -1334,7 +1349,7 @@ function nextDuel() {
   const { i, j } = pairs.sort((a, b) => a.order - b.order)[0];
   game.pair = Math.random() < .5 ? [i, j] : [j, i];
   $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Esci</button>
-    <h2>Quale scegli?</h2><p class="muted">Sfida ${game.n + 1} di ${game.total}${game.filled ? " · ho aggiunto serie popolari perché ne hai segnate poche" : ""}</p>
+    <h2>Quale scegli?</h2><p class="muted">Sfida ${game.n + 1} di ${game.total}${game.filled ? (game.film ? " · ho aggiunto film popolari perché ne hai segnati pochi" : " · ho aggiunto serie popolari perché ne hai segnate poche") : ""}</p>
     <div class="duel">${game.pair.map((k, side) => `<button data-act="duel" data-v="${side}"><img class="poster" src="${img(l[k].poster)}" alt=""><b>${esc(l[k].name)}</b></button>`).join("")}</div>`;
 }
 function chooseDuel(side) {
@@ -1343,17 +1358,18 @@ function chooseDuel(side) {
   a.pts += gain; b.pts -= gain; a.played++; b.played++;
   game.asked.add(Math.min(...game.pair) + "-" + Math.max(...game.pair));
   // il dramma è quasi ovunque, quindi pesa meno
-  (a.genres || []).forEach(g => game.genres[g] = (game.genres[g] || 0) + (g === 18 ? .5 : 1));
+  (a.genres || []).map(g => game.film ? FILM_GENRE[g] || g : g).forEach(g => game.genres[g] = (game.genres[g] || 0) + (g === 18 ? .5 : 1));
   if (++game.n < game.total) return nextDuel();
   endGame();
 }
 function endGame() {
   const rank = [...game.list].sort((a, b) => b.pts - a.pts), win = rank[0];
   const top = Object.entries(game.genres).filter(([g]) => PROFILES[g]).sort((a, b) => b[1] - a[1]).map(([g]) => +g);
-  const [title, text, one, two] = PROFILES[top[0] || 18];
+  const [title, text, ...tvWho] = PROFILES[top[0] || 18];
+  const [one, two] = game.film ? FILM_WHO[top[0] || 18] : tvWho;
   const who = (top[1] || 0) % 2 ? two : one;
   $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Chiudi</button>
-    <div class="result"><p class="muted">La tua serie preferita è</p><h2>${esc(win.name)}</h2>
+    <div class="result"><p class="muted">${game.film ? "Il tuo film preferito è" : "La tua serie preferita è"}</p><h2>${esc(win.name)}</h2>
     <img class="poster" src="${img(win.poster)}" alt="" data-id="${win.id}">
     <h3>Che persona sei: ${title}</h3><p style="line-height:1.55">${text}</p>
     <h3>Assomigli a ${who}</h3>
@@ -1531,6 +1547,7 @@ function renderPrefs() {
   const l = myPlats();
   $("platBar").innerHTML = Object.entries(PLAT).map(([k, p]) => `<button class="${l.includes(k) ? "on" : ""}" aria-pressed="${l.includes(k)}" data-act="plat" data-v="${k}">${p[1]}</button>`).join("");
   tabs("typeBar", [["tv", "Serie TV"], ["movie", "Film"], ["both", "Entrambi"]], myType(), "tipo");
+  $("gameBtn").textContent = myType() === "movie" ? "🏆 Qual è il tuo film preferito?" : "🏆 Qual è la tua serie preferita?";
 }
 function setPref(k, v) {
   db.profile = { ...db.profile, [k]: v }; save();
