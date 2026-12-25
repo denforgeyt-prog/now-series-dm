@@ -304,7 +304,12 @@ let pushTimer, changes = 0, syncing = null;
 async function api(url, opt = {}) {
   const sent = db.token;
   const r = await fetch(url, { ...opt, headers: { ...opt.headers, Authorization: "Bearer " + sent } });
-  if (r.status === 401 && sent && sent === db.token) { delete db.token; store(); showAuth(); }
+  // un 401 di OMDb o YouTube non vuol dire che l'accesso è scaduto: lo controllo su /data
+  if (r.status === 401 && sent && sent === db.token) {
+    const check = String(url) === SERVER + "/data" ? r
+      : await fetch(SERVER + "/data", { headers: { Authorization: "Bearer " + sent } });
+    if (check.status === 401 && sent === db.token) { delete db.token; store(); showAuth(); }
+  }
   return r;
 }
 const snapshot = () => Object.fromEntries(LISTS.map(k => [k, db[k]]));
