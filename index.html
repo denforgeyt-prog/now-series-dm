@@ -196,6 +196,15 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 .avatars img{width:100%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:50%;display:block;border:3px solid transparent}
 .avatars .on img{border-color:var(--accent)}
 .avatars small{display:block;font-size:10px;color:var(--muted);margin-top:4px;line-height:1.2}
+#recs:not(:empty){display:grid;gap:12px;padding:calc(env(safe-area-inset-top) + 72px) 0 16px}
+.rec{background:#1c1c1e;border:1px solid #ffffff14;border-radius:20px;padding:14px}
+.rec-top{display:flex;gap:14px;align-items:center}
+.rec-top>button{flex:none;padding:0;width:84px}
+.rec-top img{display:block;width:84px;aspect-ratio:2/3;object-fit:cover;border-radius:12px}
+.rec-info{min-width:0;overflow-wrap:anywhere}
+.rec-info p{margin:0 0 4px}
+.rec .row{display:flex;flex-wrap:nowrap;gap:10px;margin:12px 0 0}
+.rec .row .btn{flex:1;margin:0;padding:12px 8px}
 </style>
 </head>
 <body>
@@ -916,10 +925,17 @@ function fillEpisodes(sel) {
 let recs = [];
 const post = (path, body) => api(SERVER + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 function renderRecs() {
-  $("recs").innerHTML = recs.map(r => `<h3>${esc(r.sender)} ti consiglia</h3>
-    <button data-id="${+r.show}" aria-label="Apri ${esc(r.title)}"><img src="${esc(img(r.poster))}" alt="" style="width:110px;border-radius:12px"></button>
-    <p><b>${esc(r.title)}</b>${r.msg ? `<br><span class="muted">“${esc(r.msg)}”</span>` : ""}</p>
-    <div class="row"><button class="btn" data-act="recAdd" data-n="${+r.id}">+ Da guardare</button><button class="btn" data-act="recDrop" data-n="${+r.id}">Ignora</button></div>`).join("");
+  $("recs").innerHTML = recs.map(r => `<article class="rec">
+    <div class="rec-top">
+      <button data-id="${+r.show}" aria-label="Apri ${esc(r.title)}"><img src="${esc(img(r.poster))}" alt=""></button>
+      <div class="rec-info">
+        <p class="muted">${esc(r.sender)} ti consiglia</p>
+        <p><b>${esc(r.title)}</b></p>
+        ${r.msg ? `<p class="muted">“${esc(r.msg)}”</p>` : ""}
+      </div>
+    </div>
+    <div class="row"><button class="btn" data-act="recAdd" data-n="${+r.id}">+ Da guardare</button><button class="btn" data-act="recDrop" data-n="${+r.id}">Ignora</button></div>
+  </article>`).join("");
 }
 async function loadRecs() {
   if (!db.token) { recs = []; return renderRecs(); }
