@@ -274,14 +274,17 @@ button.play{width:100%;border:0;background:#fff;color:#000}
   <p class="sub2" id="aSub">Accedi a Now Series TV DM.</p>
   <label for="aName">Nome utente</label>
   <input id="aName" autocomplete="username" autocapitalize="none" autocorrect="off" required>
-  <label for="aPass">Password</label>
+  <div id="codeBox" style="display:none"><label for="aCode">Codice di recupero</label>
+    <input id="aCode" autocomplete="off" autocapitalize="none" autocorrect="off" placeholder="xxxx-xxxx-xxxx-xxxx"></div>
+  <label for="aPass" id="aPassLabel">Password</label>
   <div class="field"><input id="aPass" type="password" autocomplete="current-password" required><button type="button" id="eye">Mostra</button></div>
   <div id="invBox" style="display:none"><label for="aInvite">Codice invito</label>
     <input id="aInvite" type="password" autocomplete="off" autocapitalize="none" autocorrect="off"></div>
   <button class="btn" id="aGo">Accedi</button>
   <p class="muted" id="aMsg" role="alert"></p>
   <div class="switch"><span id="aAsk">Non hai un account?</span> <button type="button" id="aSwitch">Registrati</button></div>
-  <p class="hint">Ricorda la password: non si può recuperare.</p>
+  <div class="switch"><button type="button" id="aForgot">Password dimenticata?</button></div>
+  <p class="hint">Conserva il codice di recupero: serve se dimentichi la password.</p>
 </form></div>
 <div id="toast"></div>
 
@@ -373,19 +376,42 @@ async function doSync() {
   } catch (e) {}
 }
 
-let registering = false;
+let authMode = "login"; // "login", "register" oppure "recover"
 function showAuth() { closeSheet(); $("auth").classList.add("show"); }
-function setMode(reg) {
-  registering = reg;
+function setMode(mode) {
+  authMode = mode;
+  const reg = mode === "register", rec = mode === "recover";
   $("invBox").style.display = reg ? "" : "none";
-  $("aTitle").textContent = reg ? "Crea un account" : "Bentornato!";
-  $("aSub").textContent = reg ? "Ti serve il codice invito di un amico." : "Accedi a Now Series TV DM.";
-  $("aGo").textContent = reg ? "Continua" : "Accedi";
-  $("aAsk").textContent = reg ? "Hai già un account?" : "Non hai un account?";
-  $("aSwitch").textContent = reg ? "Accedi" : "Registrati";
-  $("aPass").autocomplete = reg ? "new-password" : "current-password";
-  $("aPass").placeholder = reg ? "Almeno 8 caratteri" : "";
+  $("codeBox").style.display = rec ? "" : "none";
+  $("aForgot").style.display = mode === "login" ? "" : "none";
+  $("aTitle").textContent = reg ? "Crea un account" : rec ? "Recupera l'accesso" : "Bentornato!";
+  $("aSub").textContent = reg ? "Ti serve il codice invito di un amico." : rec ? "Inserisci il codice e scegli una nuova password." : "Accedi a Now Series TV DM.";
+  $("aPassLabel").textContent = rec ? "Nuova password" : "Password";
+  $("aGo").textContent = reg ? "Continua" : rec ? "Cambia password" : "Accedi";
+  $("aAsk").textContent = reg ? "Hai già un account?" : rec ? "Te la sei ricordata?" : "Non hai un account?";
+  $("aSwitch").textContent = mode === "login" ? "Registrati" : "Accedi";
+  $("aPass").autocomplete = mode === "login" ? "current-password" : "new-password";
+  $("aPass").placeholder = mode === "login" ? "" : "Almeno 8 caratteri";
   $("aMsg").textContent = "";
+}
+function showCode(code) {
+  openToken++;
+  $("sheet").classList.add("show");
+  $("sheetBody").innerHTML = `<h2>Il tuo codice di recupero</h2>
+    <p class="muted">Salvalo adesso (screenshot o note): lo vedi solo questa volta. Sostituisce quelli precedenti.</p>
+    <h3 style="user-select:all;-webkit-user-select:all">${esc(code)}</h3>
+    <div class="row"><button class="btn" data-act="close">L'ho salvato</button></div>`;
+}
+async function newRecovery() {
+  const pass = $("codePass").value;
+  if (!pass) return toast("Scrivi la tua password.");
+  try {
+    const r = await api(SERVER + "/recovery-code", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pass: await derive(db.user, pass) }) });
+    const j = await r.json();
+    if (!r.ok) return toast(j.error);
+    showCode(j.recovery);
+  } catch (e) { toast("Server non raggiungibile."); }
 }
 // la password non lascia il telefono in chiaro
 async function derive(name, pass) {
@@ -400,8 +426,8 @@ async function submitAuth(e) {
   if (pass.length < 8) return $("aMsg").textContent = "La password deve avere almeno 8 caratteri.";
   $("aGo").disabled = true; $("aMsg").textContent = "Un momento…";
   try {
-    const post = await fetch(SERVER + (registering ? "/register" : "/login"), { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, pass: await derive(name, pass), invite: $("aInvite").value.trim() }) });
+    const post = await fetch(SERVER + "/" + authMode, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, pass: await derive(name, pass), invite: $("aInvite").value.trim(), code: $("aCode").value.trim() }) });
     const j = await post.json();
     if (!post.ok) throw new Error(j.error);
     // le liste di un altro account non vanno mescolate
@@ -411,8 +437,10 @@ async function submitAuth(e) {
     if (!r.ok) throw new Error("Non riesco a caricare le liste, riprova.");
     const remote = await r.json();
     merge(remote.data); db.rev = remote.rev; save(); await sync();
-    $("aPass").value = ""; $("aInvite").value = ""; $("aMsg").textContent = ""; $("auth").classList.remove("show");
+    $("aPass").value = ""; $("aInvite").value = ""; $("aCode").value = ""; $("aMsg").textContent = ""; $("auth").classList.remove("show");
     picked = null; renderRoulette(); goPage("home"); renderAvatar(); toast("Ciao " + j.name + "!"); checkNews();
+    setMode("login");
+    if (j.recovery) showCode(j.recovery);
   } catch (err) {
     delete db.token; store();
     $("aMsg").textContent = err instanceof TypeError ? "Server non raggiungibile." : err.message;
@@ -839,6 +867,9 @@ function openSettings() {
   $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Indietro</button><h2>Impostazioni</h2>
     <p class="muted">Accesso come <b>${esc(db.user)}</b>. Le tue liste sono salvate nel tuo account.</p>
     <div class="row"><button class="btn" data-act="logout">Esci</button></div>
+    <h3>Codice di recupero</h3><p class="muted">Serve se dimentichi la password. Per crearne uno nuovo, scrivi quella attuale.</p>
+    <input id="codePass" type="password" autocomplete="current-password" placeholder="Password attuale">
+    <div class="row"><button class="btn" data-act="newCode">Crea codice</button></div>
     ${db.owner ? `<h3>Le tue vecchie liste</h3>
     <div class="row"><button class="btn" data-act="importOld">Importa le liste di Denis</button></div>` : ""}
     <h3>Il tuo avatar</h3><div id="avatarBox"><p class="muted">Un attimo…</p></div>
@@ -1313,6 +1344,7 @@ document.addEventListener("click", e => {
   if (act === "restore") { delete db.trash[rid]; delete db.blocked[rid]; lists.catalog.page = lists.top.page = 0; save(); renderTrash(); toast("Serie recuperata."); }
   if (act === "importOld") importOld();
   if (act === "logout") logout();
+  if (act === "newCode") newRecovery();
   if (act === "mood") { mood = v; renderMoods(); spin(); }
   if (act === "watch") { addWatch(current); el.textContent = "✓ In Da guardare"; if (picked?.d.id === current.id) { picked = null; renderRoulette(); } }
   if (act === "watchPick") { addWatch(picked.d); picked = null; spin(); }
@@ -1344,7 +1376,8 @@ setInterval(() => { if (pageNow === "mine") renderTrash(); else purge(); }, 6000
 function renderMoods() { tabs("moods", Object.entries(MOODS).map(([k, m]) => [k, m[0]]), mood, "mood"); }
 bindSearch($("addSeen"), $("addHits"), "addSeen", 0);
 $("authForm").addEventListener("submit", submitAuth);
-$("aSwitch").addEventListener("click", () => setMode(!registering));
+$("aSwitch").addEventListener("click", () => setMode(authMode === "login" ? "register" : "login"));
+$("aForgot").addEventListener("click", () => setMode("recover"));
 $("eye").addEventListener("click", () => {
   const show = $("aPass").type === "password";
   $("aPass").type = show ? "text" : "password"; $("eye").textContent = show ? "Nascondi" : "Mostra";
