@@ -189,6 +189,13 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 .go img{width:100%;height:100%;object-fit:cover}
 .go:active{transform:scale(.9)}
 .cine::before{content:"";position:absolute;top:0;left:0;right:0;height:120px;background:linear-gradient(#000a,transparent);z-index:1;pointer-events:none}
+#avatar{overflow:hidden;font-weight:700;padding:0}
+#avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.avatars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px}
+.avatars button{min-width:0;text-align:center}
+.avatars img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;display:block;border:3px solid transparent}
+.avatars .on img{border-color:var(--accent)}
+.avatars small{display:block;font-size:10px;color:var(--muted);margin-top:4px;line-height:1.2}
 </style>
 </head>
 <body>
@@ -288,7 +295,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const PROVIDERS = { all: "8|337", netflix: "8", disney: "337" };
 const NOIMG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#151517"/><text x="100" y="155" fill="#777" font-size="16" text-anchor="middle" font-family="sans-serif">Now Series</text></svg>');
 
-let db = { seen: {}, trash: {}, blocked: {}, keys: {}, watch: {}, progress: {} };
+let db = { seen: {}, trash: {}, blocked: {}, keys: {}, watch: {}, progress: {}, profile: {} };
 try { db = Object.assign(db, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) {}
 
 const $ = id => document.getElementById(id);
@@ -308,7 +315,7 @@ function store() {
 }
 
 /* ---------- Account e sincronizzazione ---------- */
-const LISTS = ["seen", "trash", "blocked", "watch", "progress"];
+const LISTS = ["seen", "trash", "blocked", "watch", "progress", "profile"];
 let pushTimer, changes = 0, syncing = null;
 async function api(url, opt = {}) {
   const sent = db.token;
@@ -322,7 +329,12 @@ async function api(url, opt = {}) {
   return r;
 }
 const snapshot = () => Object.fromEntries(LISTS.map(k => [k, db[k]]));
-const merge = remote => LISTS.forEach(k => db[k] = { ...db[k], ...(remote[k] || {}) });
+const merge = remote => {
+  const mine = db.profile?.avatar;
+  LISTS.forEach(k => db[k] = { ...db[k], ...(remote[k] || {}) });
+  // tra due avatar vince quello scelto per ultimo
+  if (mine && mine.at > (db.profile.avatar?.at || 0)) db.profile.avatar = mine;
+};
 const replace = remote => LISTS.forEach(k => db[k] = remote[k] || {});
 function sync() { return syncing || (syncing = doSync().finally(() => syncing = null)); }
 async function doSync() {
@@ -332,14 +344,14 @@ async function doSync() {
       const before = changes, r = await api(SERVER + "/data");
       if (!r.ok || before !== changes) return;
       const j = await r.json();
-      if (j.rev !== db.rev) { replace(j.data); db.rev = j.rev; store(); if (pageNow === "mine") renderMine(); if (pageNow === "home") renderShelves(); }
+      if (j.rev !== db.rev) { replace(j.data); db.rev = j.rev; store(); renderAvatar(); if (pageNow === "mine") renderMine(); if (pageNow === "home") renderShelves(); }
       return;
     }
     for (let i = 0; i < 3; i++) {
       const before = changes;
       const r = await api(SERVER + "/data", { method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ data: snapshot(), rev: db.rev || 0 }) });
-      if (r.status === 409) { const j = await r.json(); merge(j.data); db.rev = j.rev; store(); continue; }
+      if (r.status === 409) { const j = await r.json(); merge(j.data); db.rev = j.rev; store(); renderAvatar(); continue; }
       if (!r.ok) return;
       db.rev = (await r.json()).rev; db.dirty = before !== changes; store();
       if (!db.dirty) return;
@@ -386,7 +398,7 @@ async function submitAuth(e) {
     const remote = await r.json();
     merge(remote.data); db.rev = remote.rev; save(); await sync();
     $("aPass").value = ""; $("aInvite").value = ""; $("aMsg").textContent = ""; $("auth").classList.remove("show");
-    picked = null; renderRoulette(); goPage("home"); toast("Ciao " + j.name + "!"); checkNews();
+    picked = null; renderRoulette(); goPage("home"); renderAvatar(); toast("Ciao " + j.name + "!"); checkNews();
   } catch (err) {
     delete db.token; store();
     $("aMsg").textContent = err instanceof TypeError ? "Server non raggiungibile." : err.message;
@@ -396,7 +408,7 @@ async function logout() {
   await sync();
   if (db.dirty) return toast("Liste non ancora salvate. Controlla la connessione e riprova.");
   try { await api(SERVER + "/logout", { method: "POST" }); } catch (e) {}
-  replace({}); delete db.token; delete db.user; delete db.owner; delete db.rev; store();
+  replace({}); delete db.token; delete db.user; delete db.owner; delete db.rev; store(); renderAvatar();
   picked = null; renderRoulette(); goPage("home"); renderNews(); showAuth();
 }
 let toastTimer;
@@ -802,12 +814,14 @@ function openSettings() {
     <div class="row"><button class="btn" data-act="logout">Esci</button></div>
     ${db.owner ? `<h3>Le tue vecchie liste</h3>
     <div class="row"><button class="btn" data-act="importOld">Importa le liste di Denis</button></div>` : ""}
+    <h3>Il tuo avatar</h3><div id="avatarBox"><p class="muted">Un attimo…</p></div>
     <h3>Notifiche</h3><div id="pushBox"><p class="muted">Un attimo…</p></div>
     <h3>Backup</h3><p class="muted">Salva voti e liste in un file (senza chiavi) per non perderli.</p>
     <div class="row"><button class="btn" data-act="backup">Salva backup</button></div>
     <p class="muted">Per ripristinare, scegli il file:</p><input type="file" id="restore" accept=".json,application/json">`;
   $("restore").addEventListener("change", e => e.target.files[0] && restoreBackup(e.target.files[0]));
   preparePush();
+  renderAvatarChoices();
 }
 async function importOld() {
   const seen = ["Breaking Bad","Better Call Saul","Dexter","Game of Thrones","You","The Boys","The Walking Dead","Loki","Prison Break","Lost","From","Hannibal","Ozark","Narcos","Banshee","Dark"];
@@ -967,6 +981,38 @@ async function group() {
 }
 
 /* ---------- Backup ---------- */
+/* ---------- Avatar ---------- */
+const AVATARS = ["Breaking Bad", "Stranger Things", "Squid Game", "La casa di carta", "Better Call Saul",
+  "The Mandalorian", "The Simpsons", "Family Guy", "The Walking Dead", "Loki", "Grey's Anatomy", "The Bear"];
+let avatarChoices = [];
+// l'avatar fa parte del profilo: si salva sul server insieme alle liste
+const myAvatar = () => db.profile?.avatar;
+function renderAvatar() {
+  const a = db.token && myAvatar();
+  $("avatar").innerHTML = a?.poster ? `<img src="${img(a.poster, "w185")}" alt="">` : "DM";
+}
+async function renderAvatarChoices() {
+  const token = openToken;
+  const found = await Promise.all(AVATARS.map(async name => {
+    try {
+      const x = (await tmdb("/search/tv", { query: name })).results.find(r => r.poster_path);
+      return x && { name: x.name, poster: x.poster_path };
+    } catch (e) { return null; }
+  }));
+  if (token !== openToken || !$("avatarBox")) return;
+  avatarChoices = found.filter(Boolean);
+  if (!avatarChoices.length) { $("avatarBox").innerHTML = '<p class="muted">Avatar non disponibili, controlla la connessione.</p>'; return; }
+  const mine = myAvatar()?.poster;
+  $("avatarBox").innerHTML = `<div class="avatars">${avatarChoices.map((a, i) =>
+    `<button data-act="pickAvatar" data-v="${i}" class="${a.poster === mine ? "on" : ""}"><img src="${img(a.poster, "w185")}" alt=""><small>${esc(a.name)}</small></button>`).join("")}</div>
+    <div class="row"><button class="btn" data-act="pickAvatar" data-v="-1">Togli avatar</button></div>`;
+}
+function pickAvatar(i) {
+  db.profile = { ...db.profile, avatar: { ...(avatarChoices[i] || { poster: null }), at: Date.now() } };
+  save(); renderAvatar();
+  document.querySelectorAll(".avatars button").forEach(b => b.classList.toggle("on", +b.dataset.v === i));
+}
+
 async function backup() {
   const { keys, ...data } = db;
   const file = new File([JSON.stringify(data)], "nowseries-backup.json", { type: "application/json" });
@@ -1196,6 +1242,7 @@ document.addEventListener("click", e => {
   if (act === "group") group();
   if (act === "addSeen") { $("addSeen").value = ""; $("addHits").innerHTML = ""; const x = found[v]; askRating({ ...x, genres: (x.genre_ids || []).map(id => ({ id })) }); el.blur(); }
   if (act === "backup") backup();
+  if (act === "pickAvatar") pickAvatar(+v);
   if (act === "game") startGame();
   if (act === "pushOn") pushOn();
   if (act === "pushOff") pushOff();
@@ -1217,7 +1264,7 @@ $("eye").addEventListener("click", () => {
 });
 document.addEventListener("visibilitychange", () => sync().then(() => { if (!document.hidden && Date.now() - newsAt > 3600000) checkNews(); }));
 window.addEventListener("online", () => sync());
-purge(); renderSegments(); renderMoods(); renderRoulette();
+purge(); renderSegments(); renderMoods(); renderRoulette(); renderAvatar();
 if (db.token) sync().then(checkNews); else showAuth();
 </script>
 </body>
