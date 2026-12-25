@@ -68,6 +68,14 @@ nav button span{display:block;font-size:20px;line-height:1.3}
 nav button.on{color:var(--accent)}
 #toast{position:fixed;z-index:40;left:20px;right:20px;bottom:110px;max-width:420px;margin:auto;background:#333338;border-radius:14px;padding:13px;text-align:center;font-size:14px;display:none}
 footer{text-align:center;color:#66666d;font-size:11px;line-height:1.7;margin:40px 0 10px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none}
+.chips button{white-space:nowrap;background:var(--card);border-radius:20px;padding:9px 14px;font-size:13px;font-weight:600;color:var(--muted)}
+.chips button.on{background:var(--text);color:#000}
+select{background:#262629;color:#fff;border:0;border-radius:12px;padding:12px;font-size:16px;flex:1}
+.person{background:var(--card);border-radius:18px;padding:14px;margin-bottom:12px}
+.person input{background:#000}
+.hit{display:block;width:100%;text-align:left;padding:10px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.sub{display:none}.sub.on{display:block}
 </style>
 </head>
 <body>
@@ -79,6 +87,7 @@ footer{text-align:center;color:#66666d;font-size:11px;line-height:1.7;margin:40p
 <main>
   <section class="page active" id="home">
     <h1>Cosa guardiamo?</h1>
+    <div class="chips" id="moods"></div>
     <div id="roulette"></div>
   </section>
   <section class="page" id="catalog">
@@ -88,22 +97,35 @@ footer{text-align:center;color:#66666d;font-size:11px;line-height:1.7;margin:40p
     <div class="grid" id="catGrid"></div>
     <div class="row"><button class="btn" id="catMore" data-act="moreCat">Carica altre</button></div>
   </section>
-  <section class="page" id="top">
-    <h1>Classifiche</h1>
-    <div class="seg" data-seg="top"></div>
-    <p class="muted">Le serie più apprezzate, con i voti IMDb e Rotten Tomatoes.</p>
-    <div id="topList"></div>
-    <div class="row"><button class="btn" id="topMore" data-act="moreTop">Carica altre</button></div>
+  <section class="page" id="together">
+    <h1>Insieme</h1>
+    <p class="muted">Ognuno dice le serie che ama (di qualsiasi piattaforma) o i generi. Trovo qualcosa su Netflix o Disney+ per tutti.</p>
+    <div class="chips" id="howMany"></div>
+    <div id="people"></div>
+    <div class="row"><button class="btn primary" data-act="group">Trova la serie per noi</button></div>
+    <div id="groupResult"></div>
   </section>
-  <section class="page" id="seen">
-    <h1>Già viste</h1>
-    <p class="muted">Dal tuo voto più alto al più basso.</p>
-    <div id="seenList"></div>
+  <section class="page" id="discover">
+    <h1>Scopri</h1>
+    <div class="chips" id="discoverTabs"></div>
+    <div class="sub" id="news"><div id="newsList"></div></div>
+    <div class="sub" id="top">
+      <div class="seg" data-seg="top"></div>
+      <div id="topList"></div>
+      <div class="row"><button class="btn" id="topMore" data-act="moreTop">Carica altre</button></div>
+    </div>
   </section>
-  <section class="page" id="trash">
-    <h1>Scartate</h1>
-    <p class="muted">Hai 24 ore per recuperarle. Poi spariscono da qui e non ti verranno più proposte.</p>
-    <div id="trashList"></div>
+  <section class="page" id="mine">
+    <h1>Le mie serie</h1>
+    <div class="chips" id="mineTabs"></div>
+    <div class="sub" id="watch"><div id="watchList"></div></div>
+    <div class="sub" id="progress"><div id="progressList"></div></div>
+    <div class="sub" id="seen">
+      <input id="addSeen" type="search" placeholder="Aggiungi una serie già vista (anche HBO, Prime…)">
+      <div id="addHits"></div>
+      <p class="muted">Dal tuo voto più alto al più basso.</p><div id="seenList"></div>
+    </div>
+    <div class="sub" id="trash"><p class="muted">Hai 24 ore per recuperarle.</p><div id="trashList"></div></div>
   </section>
   <footer>
     Now Series TV DM<br><b>CEO: Denis Maggiora</b><br>
@@ -114,10 +136,10 @@ footer{text-align:center;color:#66666d;font-size:11px;line-height:1.7;margin:40p
 
 <nav>
   <button class="on" data-page="home"><span>◎</span>Roulette</button>
+  <button data-page="together"><span>⚭</span>Insieme</button>
   <button data-page="catalog"><span>⌕</span>Catalogo</button>
-  <button data-page="top"><span>★</span>Classifiche</button>
-  <button data-page="seen"><span>✓</span>Viste</button>
-  <button data-page="trash"><span>⌫</span>Scartate</button>
+  <button data-page="discover"><span>★</span>Scopri</button>
+  <button data-page="mine"><span>♥</span>Le mie</button>
 </nav>
 <div class="sheet" id="sheet"><div class="wrap" id="sheetBody"></div></div>
 <div id="toast"></div>
@@ -132,7 +154,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const PROVIDERS = { all: "8|337", netflix: "8", disney: "337" };
 const NOIMG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#151517"/><text x="100" y="155" fill="#777" font-size="16" text-anchor="middle" font-family="sans-serif">Now Series</text></svg>');
 
-let db = { seen: {}, trash: {}, blocked: {}, keys: {} };
+let db = { seen: {}, trash: {}, blocked: {}, keys: {}, watch: {}, progress: {} };
 try { db = Object.assign(db, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) {}
 
 const $ = id => document.getElementById(id);
@@ -140,7 +162,7 @@ const key = k => CONFIG[k] || db.keys[k] || "";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const img = (p, w = "w342") => p ? "https://image.tmdb.org/t/p/" + w + p : NOIMG;
 const stars = n => n ? "★".repeat(n) + "☆".repeat(5 - n) : "Da votare";
-const excluded = id => !!(db.blocked[id] || db.seen[id]);
+const excluded = id => !!(db.blocked[id] || db.seen[id] || db.watch[id] || db.progress[id]);
 
 function save() {
   try { localStorage.setItem(STORE, JSON.stringify(db)); }
@@ -261,12 +283,19 @@ async function openShow(id) {
         <div class="score"><b>${esc(scores.rt)}</b><small>Rotten Tomatoes</small></div>
         <div class="score"><b>${s.vote_average ? s.vote_average.toFixed(1) : "n/d"}</b><small>TMDB</small></div>
       </div>
+      <div class="row"><button class="btn" data-act="watch">${db.watch[s.id] ? "✓ In Da guardare" : "+ Da guardare"}</button></div>
+      <h3>La stai guardando?</h3>
+      <div class="row"><select id="pSeason" aria-label="Stagione">${seasonsOf(s).map(x => `<option value="${x.season_number}" ${db.progress[s.id]?.s === x.season_number ? "selected" : ""}>Stagione ${x.season_number}</option>`).join("")}</select>
+        <select id="pEpisode" aria-label="Episodio"></select></div>
+      <div class="row"><button class="btn" data-act="saveProgress">Salva a che punto sono</button></div>
       <h3>L'hai già vista? Dai il tuo voto</h3>
       <div class="rate">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= (db.seen[s.id]?.rating || 0) ? "on" : ""}" data-act="rate" data-n="${n}" aria-label="${n} stelle">★</button>`).join("")}</div>
       <div class="row">
         <button class="btn" data-act="discard">Non mi piace</button>
         <button class="btn accent" data-act="next">Estrai un'altra</button>
       </div>`;
+    fillEpisodes(db.progress[s.id]?.e || 1);
+    $("pSeason").addEventListener("change", () => fillEpisodes(1));
   } catch (e) {
     if (token === openToken) $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Indietro</button><p>${esc(e.message)}</p>`;
   }
@@ -280,18 +309,20 @@ function taste() {
   Object.values(db.trash).forEach(s => s.genres.forEach(g => w[g] = (w[g] || 0) - .5));
   return w;
 }
-let picked = null, spinning = false, totalPages = 0;
+let picked = null, spinning = false, mood = "any";
+const MOODS = { any: ["Sorprendimi", {}], short: ["Episodi brevi", { "with_runtime.lte": 35 }],
+  mini: ["Miniserie", { with_type: 2 }], long: ["Maratona", {}] };
 const shownNow = new Set();
 
 async function candidates() {
-  if (!totalPages) totalPages = Math.min((await discover("all", 1)).total_pages, 500);
-  // due pagine popolari e una da tutto il catalogo
-  const top = Math.min(totalPages, 15);
-  const pages = [1 + Math.random() * top, 1 + Math.random() * top, 1 + Math.random() * totalPages].map(Math.floor);
-  const lists = await Promise.all(pages.map(p => discover("all", p)));
+  const extra = MOODS[mood][1];
+  const total = Math.max(1, Math.min((await discover("all", 1, extra)).total_pages, 500));
+  const top = Math.min(total, 15);
+  const pages = [1 + Math.random() * top, 1 + Math.random() * top, 1 + Math.random() * total].map(Math.floor);
+  const lists = await Promise.all(pages.map(p => discover("all", p, extra)));
   let out = lists.flatMap(l => l.results);
   const loved = Object.values(db.seen).filter(s => s.rating >= 4);
-  if (loved.length) {
+  if (loved.length && (mood === "any" || mood === "long")) {
     const l = loved[Math.floor(Math.random() * loved.length)];
     const rec = await tmdb("/tv/" + l.id + "/recommendations");
     out = out.concat(rec.results.map(r => ({ ...r, because: l.name })));
@@ -315,9 +346,9 @@ async function spin() {
     }).sort((a, b) => b.score - a.score).map(x => x.s);
 
     let choice = null;
-    for (const s of pool.slice(0, 12)) {
+    for (const s of pool.slice(0, mood === "long" ? 40 : 12)) {
       const d = await details(s.id);
-      if (platforms(d["watch/providers"]).length) { choice = { d, because: s.because }; break; }
+      if (platforms(d["watch/providers"]).length && (mood !== "long" || d.number_of_seasons >= 4)) { choice = { d, because: s.because }; break; }
     }
     if (!choice) throw new Error("Nessuna nuova serie trovata, riprova.");
 
@@ -355,6 +386,7 @@ function renderRoulette(loading) {
     <div class="row"><button class="btn accent" data-id="${s.id}">▶ Trailer e scheda</button></div>
     <div class="row">
       <button class="btn" data-act="discardPick">Non mi piace</button>
+      <button class="btn" data-act="watchPick">+ Da guardare</button>
       <button class="btn" data-act="seenPick">Già vista</button>
     </div>
     <div class="row"><button class="btn primary" data-act="spin">Estrai un'altra serie</button></div>`;
@@ -362,7 +394,7 @@ function renderRoulette(loading) {
 
 /* ---------- Azioni ---------- */
 function discard(show) {
-  db.blocked[show.id] = 1; delete db.seen[show.id];
+  db.blocked[show.id] = 1; delete db.seen[show.id]; delete db.watch[show.id]; delete db.progress[show.id];
   db.trash[show.id] = { ...slim(show), at: Date.now() };
   save(); toast("Scartata. Puoi recuperarla entro 24 ore.");
   document.querySelectorAll(`#catGrid [data-id="${show.id}"], #topList [data-id="${show.id}"]`).forEach(x => x.remove());
@@ -370,6 +402,7 @@ function discard(show) {
 }
 function rate(show, n) {
   db.seen[show.id] = { ...slim(show), rating: n };
+  delete db.watch[show.id]; delete db.progress[show.id];
   delete db.blocked[show.id]; delete db.trash[show.id];
   save(); toast("Salvata: " + stars(n));
 }
@@ -471,7 +504,11 @@ function openSettings() {
     <div class="row"><button class="btn primary" data-act="saveKeys">Salva</button></div>
     <h3>Le tue vecchie liste</h3>
     <p class="muted">Importa le serie che avevi già segnato come viste o scartate nella prima versione.</p>
-    <div class="row"><button class="btn" data-act="importOld">Importa le liste di Denis</button></div>`;
+    <div class="row"><button class="btn" data-act="importOld">Importa le liste di Denis</button></div>
+    <h3>Backup</h3><p class="muted">Salva voti e liste in un file (senza chiavi) per non perderli.</p>
+    <div class="row"><button class="btn" data-act="backup">Salva backup</button></div>
+    <p class="muted">Per ripristinare, scegli il file:</p><input type="file" id="restore" accept=".json,application/json">`;
+  $("restore").addEventListener("change", e => e.target.files[0] && restoreBackup(e.target.files[0]));
 }
 async function importOld() {
   if (!key("tmdb")) return toast("Prima salva la chiave TMDB.");
@@ -493,6 +530,162 @@ async function importOld() {
   } catch (e) { toast(e.message); }
 }
 
+/* ---------- Da guardare e In corso ---------- */
+const seasonsOf = s => (s.seasons || []).filter(x => x.season_number > 0 && x.episode_count > 0);
+function fillEpisodes(sel) {
+  const x = seasonsOf(current).find(x => x.season_number === +$("pSeason").value);
+  $("pEpisode").innerHTML = Array.from({ length: x?.episode_count || 1 }, (_, i) =>
+    `<option value="${i + 1}" ${i + 1 === sel ? "selected" : ""}>Episodio ${i + 1}</option>`).join("");
+}
+function addWatch(show) {
+  db.watch[show.id] = { ...slim(show), at: Date.now() };
+  delete db.seen[show.id]; delete db.progress[show.id]; delete db.blocked[show.id]; delete db.trash[show.id];
+  save(); toast("Salvata in Da guardare.");
+}
+function saveProgress(show) {
+  if (!seasonsOf(show).length) return toast("Episodi non disponibili per questa serie.");
+  const eps = {}; seasonsOf(show).forEach(x => eps[x.season_number] = x.episode_count);
+  db.progress[show.id] = { ...slim(show), s: +$("pSeason").value, e: +$("pEpisode").value, eps, at: Date.now() };
+  delete db.seen[show.id]; delete db.watch[show.id]; delete db.blocked[show.id]; delete db.trash[show.id];
+  save(); toast("Salvata in In corso.");
+}
+function nextEpisode(id) {
+  const p = db.progress[id];
+  if (p.e < p.eps[p.s]) p.e++;
+  else if (p.eps[p.s + 1]) { p.s++; p.e = 1; }
+  else return toast("Sei all'ultimo episodio disponibile. Aprila per dare il voto.");
+  p.at = Date.now(); save(); renderMine();
+}
+const row = (x, note, button = "") => `<div class="item" data-id="${x.id}"><img src="${img(x.poster || x.poster_path, "w185")}" alt="" loading="lazy">
+  <div><b>${esc(x.name)}</b><p class="muted" style="margin:3px 0">${esc(note)}</p></div>${button}</div>`;
+
+let mineTab = "watch", discoverTab = "news";
+function tabs(el, items, on, act) {
+  $(el).innerHTML = items.map(([v, l]) => `<button class="${v === on ? "on" : ""}" data-act="${act}" data-v="${v}">${l}</button>`).join("");
+}
+function renderMine() {
+  tabs("mineTabs", [["watch", "Da guardare"], ["progress", "In corso"], ["seen", "Viste"], ["trash", "Scartate"]], mineTab, "mineTab");
+  ["watch", "progress", "seen", "trash"].forEach(t => $(t).classList.toggle("on", t === mineTab));
+  const recent = o => Object.values(o).sort((a, b) => b.at - a.at);
+  $("watchList").innerHTML = recent(db.watch).map(x => row(x, x.year)).join("") || '<p class="muted">Salva qui le serie che ti ispirano.</p>';
+  $("progressList").innerHTML = recent(db.progress).map(x => row(x, "Stagione " + x.s + " · Episodio " + x.e,
+    `<button class="btn" data-act="plus" data-rid="${x.id}">+1</button>`)).join("") || '<p class="muted">Apri una serie e segna a che punto sei.</p>';
+  renderSeen(); renderTrash();
+}
+function renderDiscover() {
+  tabs("discoverTabs", [["news", "Novità"], ["top", "Classifiche"]], discoverTab, "discoverTab");
+  ["news", "top"].forEach(t => $(t).classList.toggle("on", t === discoverTab));
+  if (discoverTab === "news") loadNews(); else if (!lists.top.page) loadTop(true);
+}
+const day = d => d.toISOString().slice(0, 10);
+const itDate = d => new Date(d).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
+let newsToken = 0;
+async function loadNews() {
+  if (!key("tmdb")) return;
+  const token = ++newsToken, now = new Date(), from = day(new Date(now - 120 * DAY));
+  $("newsList").innerHTML = '<p class="muted">Cerco le novità…</p>';
+  try {
+    const mineShows = [...Object.values(db.progress), ...Object.values(db.watch), ...Object.values(db.seen).filter(x => x.rating >= 4)].slice(0, 30);
+    const updates = (await Promise.all(mineShows.map(async x => {
+      try {
+        const d = await tmdb("/tv/" + x.id);
+        const next = d.next_episode_to_air?.air_date, last = d.last_episode_to_air?.air_date;
+        if (next) return row(x, "Prossimo episodio: " + itDate(next));
+        if (last >= from) return row(x, "Nuovi episodi usciti il " + itDate(last));
+      } catch (e) {}
+      return "";
+    }))).join("");
+    const j = await discover("all", 1, { "first_air_date.gte": from, "first_air_date.lte": day(now) });
+    if (token !== newsToken) return;
+    const fresh = j.results.filter(x => !db.blocked[x.id] && !db.seen[x.id]);
+    $("newsList").innerHTML = (updates ? "<h3>Dalle tue serie</h3>" + updates : "") +
+      "<h3>Nuove uscite su Netflix e Disney+</h3>" + (fresh.length ? `<div class="grid">${fresh.map(card).join("")}</div>` : '<p class="muted">Nessuna nuova uscita trovata.</p>');
+  } catch (e) { if (token === newsToken) $("newsList").innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+
+/* ---------- Ricerca su tutte le piattaforme ---------- */
+const found = {};
+function bindSearch(input, box, act, person) {
+  let timer, seq = 0;
+  input.addEventListener("input", () => {
+    clearTimeout(timer); const n = ++seq, q = input.value.trim();
+    if (q.length < 2) { box.innerHTML = ""; return; }
+    timer = setTimeout(async () => {
+      try {
+        const j = await tmdb("/search/tv", { query: q });
+        if (n !== seq) return;
+        box.innerHTML = j.results.slice(0, 5).map(x => { found[x.id] = x;
+          return `<button class="hit" data-act="${act}" data-v="${x.id}" data-p="${person}">${esc(x.name)} <span class="muted">${esc((x.first_air_date || "").slice(0, 4))}</span></button>`; }).join("")
+          || '<p class="muted">Nessun risultato.</p>';
+      } catch (e) { toast(e.message); }
+    }, 400);
+  });
+}
+
+/* ---------- Roulette di gruppo ---------- */
+const GENRES = [[10759, "Azione"], [35, "Commedia"], [80, "Crime"], [18, "Dramma"], [9648, "Mistero"], [10765, "Fantasy e sci-fi"], [16, "Animazione"], [99, "Documentario"]];
+const people = [];
+const groupShown = new Set();
+function setPeople(n) {
+  while (people.length < n) people.push({ shows: [], genres: [] });
+  people.length = n; renderPeople();
+}
+function renderPeople() {
+  tabs("howMany", [2, 3, 4, 5, 6].map(n => [n, n + " persone"]), people.length, "howMany");
+  $("people").innerHTML = people.map((p, i) => `<div class="person"><b>Persona ${i + 1}</b>
+    <div>${p.shows.map((x, k) => `<button class="tag" data-act="dropShow" data-p="${i}" data-v="${k}">${esc(x.name)} ×</button>`).join("")}</div>
+    <input type="search" id="who${i}" placeholder="Una serie che ami"><div id="hits${i}"></div>
+    <div class="chips">${GENRES.map(([g, l]) => `<button class="${p.genres.includes(g) ? "on" : ""}" data-act="genre" data-p="${i}" data-v="${g}">${l}</button>`).join("")}</div></div>`).join("");
+  people.forEach((p, i) => bindSearch($("who" + i), $("hits" + i), "addShow", i));
+}
+async function group() {
+  if (!key("tmdb")) return openSettings();
+  if (people.some(p => !p.shows.length && !p.genres.length)) return toast("Ognuno scelga almeno una serie o un genere.");
+  $("groupResult").innerHTML = '<p class="muted">Cerco quella giusta per tutti…</p>';
+  try {
+    const pool = new Map();
+    const add = x => pool.set(x.id, pool.get(x.id) || x);
+    const profiles = await Promise.all(people.map(async p => {
+      const recs = new Set(), genres = new Set([...p.genres, ...p.shows.flatMap(x => x.genre_ids || [])]);
+      for (const x of p.shows) (await tmdb("/tv/" + x.id + "/recommendations")).results.forEach(r => { recs.add(r.id); add(r); });
+      if (genres.size) for (const page of [1, 2]) (await discover("all", page, { with_genres: [...genres].join("|") })).results.forEach(add);
+      return { recs, genres };
+    }));
+    const loved = new Set(people.flatMap(p => p.shows.map(x => x.id)));
+    const scored = [...pool.values()].filter(x => !loved.has(x.id) && !excluded(x.id) && !groupShown.has(x.id) && x.poster_path).map(x => {
+      const each = profiles.map(p => {
+        const g = x.genre_ids || [];
+        return g.filter(id => p.genres.has(id)).length / (g.length || 1) + (p.recs.has(x.id) ? 1 : 0);
+      });
+      return { x, score: Math.min(...each) * 2 + each.reduce((a, b) => a + b, 0) / each.length + Math.random() * .3 };
+    }).sort((a, b) => b.score - a.score);
+    const out = [];
+    for (const { x } of scored.slice(0, 30)) {
+      if (platforms(await tmdb("/tv/" + x.id + "/watch/providers")).length) { out.push(x); groupShown.add(x.id); }
+      if (out.length === 3) break;
+    }
+    if (!out.length) groupShown.clear();
+    $("groupResult").innerHTML = out.length ? `<h3>Per voi</h3><div class="grid">${out.map(card).join("")}</div><p class="muted">Tocca di nuovo il pulsante per altre proposte.</p>`
+      : '<p class="muted">Niente di nuovo. Cambiate serie o generi e riprovate.</p>';
+  } catch (e) { $("groupResult").innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+}
+
+/* ---------- Backup ---------- */
+async function backup() {
+  const { keys, ...data } = db;
+  const file = new File([JSON.stringify(data)], "nowseries-backup.json", { type: "application/json" });
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) {} return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+}
+async function restoreBackup(file) {
+  try {
+    const d = JSON.parse(await file.text());
+    if (!d.seen || !d.blocked) throw new Error();
+    for (const k of ["seen", "trash", "blocked", "watch", "progress"]) Object.assign(db[k], d[k] || {});
+    save(); toast("Backup ripristinato.");
+  } catch (e) { toast("File di backup non valido."); }
+}
+
 /* ---------- Navigazione ---------- */
 let pageNow = "home";
 function goPage(id) {
@@ -501,10 +694,10 @@ function goPage(id) {
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.page === id));
 }
 function refreshPage(reset) {
-  if (pageNow === "seen") renderSeen();
-  if (pageNow === "trash") renderTrash();
+  if (pageNow === "mine") renderMine();
+  if (pageNow === "together" && !people.length) setPeople(3);
   if (pageNow === "catalog" && (reset || !lists.catalog.page)) loadCatalog(true);
-  if (pageNow === "top" && (reset || !lists.top.page)) loadTop(true);
+  if (pageNow === "discover") { if (reset) lists.top.page = 0; if (reset && discoverTab === "top") $("topList").innerHTML = ""; renderDiscover(); }
 }
 function renderSegments() {
   document.querySelectorAll("[data-seg]").forEach(el => {
@@ -517,7 +710,7 @@ function renderSegments() {
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act],[data-page],[data-filter],[data-id]");
   if (!el) return;
-  const { act, page, filter, list, id, n, rid } = el.dataset;
+  const { act, page, filter, list, id, n, rid, v, p } = el.dataset;
   if (page) { closeSheet(); goPage(page); refreshPage(); window.scrollTo(0, 0); return; }
   if (filter) { lists[list].filter = filter; renderSegments(); list === "catalog" ? loadCatalog(true) : loadTop(true); return; }
   if (!act) return openShow(id);
@@ -530,21 +723,40 @@ document.addEventListener("click", e => {
   if (act === "discardPick") discard(picked.d);
   if (act === "seenPick") askRating(picked.d);
   if (act === "rate") { rate(current, +n); el.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.n <= +n)); if (picked?.d.id === current.id) { picked = null; renderRoulette(); } }
-  if (act === "rateNext") { rate(current, +n); picked = null; spin(); }
+  if (act === "rateNext") {
+    rate(current, +n);
+    if (pageNow === "home") { picked = null; spin(); } else { closeSheet(); renderMine(); }
+  }
   if (act === "restore") { delete db.trash[rid]; delete db.blocked[rid]; lists.catalog.page = lists.top.page = 0; save(); renderTrash(); toast("Serie recuperata."); }
   if (act === "saveKeys") {
     ["tmdb", "omdb", "youtube"].forEach(k => db.keys[k] = $("k_" + k).value.trim());
-    save(); cache.clear(); totalPages = 0; lists.catalog.page = lists.top.page = 0;
+    save(); cache.clear(); lists.catalog.page = lists.top.page = 0;
     closeSheet(); renderRoulette(); refreshPage(true); toast("Impostazioni salvate.");
   }
   if (act === "importOld") importOld();
+  if (act === "mood") { mood = v; renderMoods(); if (key("tmdb")) spin(); }
+  if (act === "watch") { addWatch(current); el.textContent = "✓ In Da guardare"; if (picked?.d.id === current.id) { picked = null; renderRoulette(); } }
+  if (act === "watchPick") { addWatch(picked.d); picked = null; spin(); }
+  if (act === "saveProgress") { saveProgress(current); if (picked?.d.id === current.id && db.progress[current.id]) { picked = null; renderRoulette(); } }
+  if (act === "plus") nextEpisode(rid);
+  if (act === "mineTab") { mineTab = v; renderMine(); }
+  if (act === "discoverTab") { discoverTab = v; renderDiscover(); }
+  if (act === "howMany") setPeople(+v);
+  if (act === "addShow") { const list = people[+p].shows; if (list.length < 3 && !list.some(x => x.id === +v)) list.push(found[v]); renderPeople(); }
+  if (act === "dropShow") { people[+p].shows.splice(+v, 1); renderPeople(); }
+  if (act === "genre") { const g = people[+p].genres, i = g.indexOf(+v); i < 0 ? g.push(+v) : g.splice(i, 1); el.classList.toggle("on", i < 0); }
+  if (act === "group") group();
+  if (act === "addSeen") { $("addSeen").value = ""; $("addHits").innerHTML = ""; const x = found[v]; askRating({ ...x, genres: (x.genre_ids || []).map(id => ({ id })) }); el.blur(); }
+  if (act === "backup") backup();
 });
 
 let searchTimer;
 $("q").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadCatalog(true), 400); });
-setInterval(() => { if (pageNow === "trash") renderTrash(); else purge(); }, 60000);
+setInterval(() => { if (pageNow === "mine") renderTrash(); else purge(); }, 60000);
 
-purge(); renderSegments(); renderRoulette();
+function renderMoods() { tabs("moods", Object.entries(MOODS).map(([k, m]) => [k, m[0]]), mood, "mood"); }
+bindSearch($("addSeen"), $("addHits"), "addSeen", 0);
+purge(); renderSegments(); renderMoods(); renderRoulette();
 </script>
 </body>
 </html>
