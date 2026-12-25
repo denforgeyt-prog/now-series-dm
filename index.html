@@ -337,7 +337,7 @@ const SERVER = "https://ancient-snow-fe52.denforgeyt.workers.dev";
 const STORE = "nowSeriesTVDM.v2";
 const DAY = 24 * 60 * 60 * 1000;
 const PROVIDERS = { all: "8|337", netflix: "8", disney: "337" };
-const NOIMG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#151517"/><text x="100" y="155" fill="#777" font-size="16" text-anchor="middle" font-family="sans-serif">Now Series</text></svg>');
+const NOIMG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><rect width="200" height="300" fill="#151517"/></svg>');
 
 let db = { seen: {}, trash: {}, blocked: {}, keys: {}, watch: {}, progress: {}, profile: {} };
 try { db = Object.assign(db, JSON.parse(localStorage.getItem(STORE) || "{}")); } catch (e) {}
@@ -757,16 +757,17 @@ async function spin() {
   }
 }
 
+const appName = () => myType() === "movie" ? "Now Films TV" : "Now Series TV";
 function renderRoulette(loading) {
   renderAvatar(); renderPrefs();
   if (loading) {
-    $("roulette").innerHTML = `<div class="wheel" style="padding-top:110px"><img class="poster" src="${NOIMG}" alt=""><h2>${esc(loading)}</h2></div>`;
+    $("roulette").innerHTML = `<div class="wheel" style="padding-top:110px"><div class="brand" style="font-size:36px;margin-bottom:18px">${appName()}</div><img class="poster" src="${NOIMG}" alt=""><h2>${esc(loading)}</h2></div>`;
     return;
   }
   renderShelves();
   if (!picked) {
     $("roulette").innerHTML = `<div class="wall"><div class="tilt" id="tilt"></div><div class="over">
-      <div class="brand">Now Series TV</div>
+      <div class="brand">${appName()}</div>
       <p class="tagline">Cosa guardare sulle tue piattaforme, scelto in base ai tuoi gusti.</p>
       <div class="actions"><div class="stack"><button class="play" data-act="spin">Gira la roulette</button></div></div></div></div>`;
     fillWall();
