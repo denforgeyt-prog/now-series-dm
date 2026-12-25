@@ -216,6 +216,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 <main>
   <section class="page active" id="home">
     <div id="recs"></div>
+    <div class="chips" id="platBar"></div><div class="chips" id="typeBar"></div>
     <div id="roulette"></div>
     <div class="row"><button class="btn" data-act="game">🏆 Qual è la tua serie preferita?</button></div>
     <h3>Che serata è?</h3>
@@ -240,6 +241,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
   <section class="page" id="discover">
     <h1>Scopri</h1>
     <div class="chips" id="discoverTabs"></div>
+    <div class="sub" id="fandom"><div id="feed"></div></div>
     <div class="sub" id="news"><div id="newsList"></div></div>
     <div class="sub" id="top">
       <div class="seg" data-seg="top"></div>
@@ -473,25 +475,39 @@ function toast(t) {
 
 /* ---------- API ---------- */
 const cache = new Map();
+const PLAT = { netflix: [8, "Netflix", /netflix/, "https://www.netflix.com/search?q="], disney: [337, "Disney+", /disney/, "https://www.disneyplus.com/search"],
+  prime: [119, "Prime Video", /prime video/, "https://www.primevideo.com/search?phrase="], now: [39, "NOW", /^now( ?tv)?\b/, "https://www.nowtv.it/"], max: [1899, "HBO Max", /max/, "https://www.hbomax.com/"] };
+const myPlats = () => { const l = String(db.profile?.plat || "netflix,disney").split(",").filter(k => PLAT[k]); return l.length ? l : ["netflix", "disney"]; };
+const myType = () => db.profile?.tipo || "tv";
+const asMovie = m => ({ ...m, id: -Math.abs(m.id), name: m.title, original_name: m.original_title, first_air_date: m.release_date });
 async function tmdb(path, params = {}) {
+  path = path.replace(/^\/tv\/-(\d+)/, "/movie/$1");
   const u = new URL(SERVER + "/tmdb" + path);
   Object.entries({ language: "it-IT", ...params }).forEach(([k, v]) => u.searchParams.set(k, v));
   if (cache.has(u.href)) return cache.get(u.href);
   const r = await api(u);
   if (!r.ok) throw new Error("Il server non risponde (" + r.status + ").");
-  const j = await r.json(); cache.set(u.href, j); return j;
+  let j = await r.json();
+  if (path.includes("/movie")) {
+    if (j.results && Array.isArray(j.results)) j.results = j.results.map(asMovie);
+    else if (j.title) j = asMovie(j);
+  }
+  cache.set(u.href, j); return j;
 }
-const discover = (filter, page, extra = {}) => tmdb("/discover/tv", {
-  watch_region: "IT", with_watch_providers: PROVIDERS[filter],
+async function both(type, get) {
+  if (type !== "both") return get(type);
+  const [a, b] = await Promise.all([get("tv"), get("movie")]);
+  return { results: a.results.flatMap((x, i) => b.results[i] ? [x, b.results[i]] : [x]).concat(b.results.slice(a.results.length)), total_pages: Math.max(a.total_pages, b.total_pages) };
+}
+const discover = (filter, page, extra = {}, type = myType()) => both(type, t => tmdb("/discover/" + t, {
+  watch_region: "IT", with_watch_providers: (PLAT[filter] ? [filter] : myPlats()).map(k => PLAT[k][0]).join("|"),
   with_watch_monetization_types: "flatrate", sort_by: "popularity.desc", page, ...extra
-});
+}));
 function platforms(providers) {
   const names = (providers?.results?.IT?.flatrate || []).map(p => p.provider_name.toLowerCase());
-  const out = [];
-  if (names.some(n => n.includes("netflix"))) out.push("Netflix");
-  if (names.some(n => n.includes("disney"))) out.push("Disney+");
-  return out;
+  return Object.values(PLAT).filter(p => names.some(n => p[2].test(n))).map(p => p[1]);
 }
+const onMine = p => myPlats().some(k => p.includes(PLAT[k][1]));
 async function omdb(imdbId) {
   const none = { imdb: "n/d", rt: "n/d" };
   if (!imdbId) return none;
@@ -535,11 +551,14 @@ async function findTrailer(show) {
 }
 
 /* ---------- Dove guardarla ---------- */
+function linkAttrs(s, label) {
+  const p = Object.values(PLAT).find(x => x[1] === label), q = encodeURIComponent(s.name);
+  if (label === "Netflix") return `data-netflix="${s.id}" href="${p[3]}${q}"`;
+  if (label === "Disney+") return `data-disney="${s.id}" data-copy="${esc(s.name)}" href="${p[3]}"`;
+  return `href="${p[3]}${label === "Prime Video" ? q : ""}"`;
+}
 function watchLinks(s) {
-  const q = encodeURIComponent(s.name);
-  return platforms(s["watch/providers"]).map(p => p === "Netflix"
-    ? `<a class="play" data-netflix="${s.id}" href="https://www.netflix.com/search?q=${q}" target="_blank" rel="noopener">▶ Guarda su Netflix</a>`
-    : `<a class="play" data-disney="${s.id}" data-copy="${esc(s.name)}" href="https://www.disneyplus.com/search" target="_blank" rel="noopener">▶ Apri Disney+</a>`).join("");
+  return platforms(s["watch/providers"]).map(l => `<a class="play" ${linkAttrs(s, l)} target="_blank" rel="noopener">▶ Guarda su ${l}</a>`).join("");
 }
 // se Wikidata ha il codice Netflix o Disney+ della serie, il pulsante porta direttamente alla sua pagina
 async function upgradeLinks(s) {
@@ -571,12 +590,11 @@ document.addEventListener("click", e => {
 
 // pulsanti tondi con il logo ufficiale fornito da TMDB
 function watchIcons(s) {
-  const list = s["watch/providers"]?.results?.IT?.flatrate || [], q = encodeURIComponent(s.name);
-  return platforms(s["watch/providers"]).map(p => {
-    const net = p === "Netflix";
-    const logo = list.find(x => x.provider_name.toLowerCase().includes(net ? "netflix" : "disney"))?.logo_path;
-    return `<a class="go" ${net ? `data-netflix="${s.id}" href="https://www.netflix.com/search?q=${q}"` : `data-disney="${s.id}" data-copy="${esc(s.name)}" href="https://www.disneyplus.com/search"`}
-      target="_blank" rel="noopener" aria-label="Guarda su ${p}">${logo ? `<img src="${img(logo, "w92")}" alt="">` : net ? "N" : "D+"}</a>`;
+  const list = s["watch/providers"]?.results?.IT?.flatrate || [];
+  return platforms(s["watch/providers"]).map(l => {
+    const re = Object.values(PLAT).find(x => x[1] === l)[2];
+    const logo = list.find(x => re.test(x.provider_name.toLowerCase()))?.logo_path;
+    return `<a class="go" ${linkAttrs(s, l)} target="_blank" rel="noopener" aria-label="Guarda su ${l}">${logo ? `<img src="${img(logo, "w92")}" alt="">` : l[0]}</a>`;
   }).join("");
 }
 
@@ -609,7 +627,7 @@ async function openShow(id) {
       <button class="btn" data-act="close">‹ Indietro</button>
       <div class="banner"><img src="${img(s.backdrop_path || shots[0]?.file_path || s.poster_path, "w780")}" alt=""></div>
       <h2>${esc(s.name)}</h2>
-      <p class="muted">${esc((s.first_air_date || "").slice(0, 4))} · ${s.number_of_seasons || "?"} stagioni · ${esc(where.join(" e ") || "Non disponibile ora su Netflix o Disney+ Italia")}</p>
+      <p class="muted">${esc((s.first_air_date || "").slice(0, 4))} · ${s.id < 0 ? (s.runtime || "?") + " min" : (s.number_of_seasons || "?") + " stagioni"} · ${esc(where.join(", ") || "Non in abbonamento sulle piattaforme dell'app")}</p>
       <div>${(s.genres || []).map(g => `<span class="tag">${esc(g.name)}</span>`).join("")}</div>
       <p style="line-height:1.55">${esc(s.overview || "Trama non disponibile.")}</p>
       ${watchLinks(s)}
@@ -624,15 +642,16 @@ async function openShow(id) {
         <div class="score"><b>${s.vote_average ? s.vote_average.toFixed(1) : "n/d"}</b><small>TMDB</small></div>
       </div>
       <div class="row"><button class="btn" data-act="watch">${db.watch[s.id] ? "✓ In Da guardare" : "+ Da guardare"}</button></div>
+      <h3>Recensioni</h3><div id="reviews"><p class="muted">Carico…</p></div>
       <h3>Consiglia a un amico</h3>
       <div class="chips" id="recFriends">${friendChips()}</div>
       <input id="recTo" placeholder="Nome utente del tuo amico" autocapitalize="none" autocorrect="off" maxlength="20">
       <input id="recMsg" placeholder="Due righe (facoltative)" maxlength="200">
       <div class="row"><button class="btn" data-act="recSend">Consiglia</button></div>
-      <h3>La stai guardando?</h3>
+      ${s.id < 0 ? "" : `<h3>La stai guardando?</h3>
       <div class="row"><select id="pSeason" aria-label="Stagione">${seasonsOf(s).map(x => `<option value="${x.season_number}" ${db.progress[s.id]?.s === x.season_number ? "selected" : ""}>Stagione ${x.season_number}</option>`).join("")}</select>
         <select id="pEpisode" aria-label="Episodio"></select></div>
-      <div class="row"><button class="btn" data-act="saveProgress">Salva a che punto sono</button></div>
+      <div class="row"><button class="btn" data-act="saveProgress">Salva a che punto sono</button></div>`}
       <h3>L'hai già vista? Dai il tuo voto</h3>
       <div class="rate">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= (db.seen[s.id]?.rating || 0) ? "on" : ""}" data-act="rate" data-n="${n}" aria-label="${n} stelle">★</button>`).join("")}</div>
       <div class="row">
@@ -640,8 +659,9 @@ async function openShow(id) {
         <button class="btn accent" data-act="next">Estrai un'altra</button>
       </div>`;
     upgradeLinks(s);
-    fillEpisodes(db.progress[s.id]?.e || 1);
-    $("pSeason").addEventListener("change", () => fillEpisodes(1));
+    if (s.id > 0) fillEpisodes(db.progress[s.id]?.e || 1);
+    loadReviews(s.id);
+    $("pSeason")?.addEventListener("change", () => fillEpisodes(1));
   } catch (e) {
     if (token === openToken) $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Indietro</button><p>${esc(e.message)}</p>`;
   }
@@ -656,18 +676,18 @@ function taste() {
   return w;
 }
 let picked = null, spinning = false, mood = "any";
-const MOODS = { any: ["Sorprendimi", {}], short: ["Episodi brevi", { "with_runtime.lte": 35 }],
+const MOODS = { any: ["Sorprendimi", {}], short: ["Brevi", { "with_runtime.lte": 35 }],
   mini: ["Miniserie", { with_type: 2 }], long: ["Maratona", {}] };
 const shownNow = new Set();
 
 async function candidates() {
-  const extra = MOODS[mood][1];
+  const extra = mood === "short" && myType() !== "tv" ? { "with_runtime.lte": myType() === "movie" ? 100 : 120 } : MOODS[mood][1];
   const total = Math.max(1, Math.min((await discover("all", 1, extra)).total_pages, 500));
   const top = Math.min(total, 15);
   const pages = [1 + Math.random() * top, 1 + Math.random() * top, 1 + Math.random() * total].map(Math.floor);
   const lists = await Promise.all(pages.map(p => discover("all", p, extra)));
   let out = lists.flatMap(l => l.results);
-  const loved = Object.values(db.seen).filter(s => s.rating >= 4);
+  const t = myType(), loved = Object.values(db.seen).filter(s => s.rating >= 4 && (t === "both" || (s.id < 0) === (t === "movie")));
   if (loved.length && (mood === "any" || mood === "long")) {
     const l = loved[Math.floor(Math.random() * loved.length)];
     const rec = await tmdb("/tv/" + l.id + "/recommendations");
@@ -693,9 +713,9 @@ async function spin() {
     let choice = null;
     for (const s of pool.slice(0, mood === "long" ? 40 : 12)) {
       const d = await details(s.id);
-      if (platforms(d["watch/providers"]).length && (mood !== "long" || d.number_of_seasons >= 4)) { choice = { d, because: s.because }; break; }
+      if (onMine(platforms(d["watch/providers"])) && (mood !== "long" || d.number_of_seasons >= 4)) { choice = { d, because: s.because }; break; }
     }
-    if (!choice) throw new Error("Nessuna nuova serie trovata, riprova.");
+    if (!choice) throw new Error("Nessun titolo nuovo trovato, riprova.");
 
     const wheel = document.querySelector(".wheel");
     wheel.classList.add("spin");
@@ -711,7 +731,7 @@ async function spin() {
 }
 
 function renderRoulette(loading) {
-  renderAvatar();
+  renderAvatar(); renderPrefs();
   if (loading) {
     $("roulette").innerHTML = `<div class="wheel" style="padding-top:110px"><img class="poster" src="${NOIMG}" alt=""><h2>${esc(loading)}</h2></div>`;
     return;
@@ -720,7 +740,7 @@ function renderRoulette(loading) {
   if (!picked) {
     $("roulette").innerHTML = `<div class="wall"><div class="tilt" id="tilt"></div><div class="over">
       <div class="brand">Now Series TV</div>
-      <p class="tagline">La tua prossima serie su Netflix e Disney+, scelta in base ai tuoi gusti.</p>
+      <p class="tagline">Cosa guardare sulle tue piattaforme, scelto in base ai tuoi gusti.</p>
       <div class="actions"><div class="stack"><button class="play" data-act="spin">Gira la roulette</button></div></div></div></div>`;
     fillWall();
     return;
@@ -767,11 +787,11 @@ async function renderShelves() {
     return `<div class="wide" data-id="${x.id}"><img src="${img(pic, "w780")}" alt="" loading="lazy"><div><b>${esc(x.name)}</b><small>Stagione ${x.s} · Episodio ${x.e}</small></div></div>`;
   }));
   const popular = async f => { try { return (await discover(f, 1)).results.filter(x => !excluded(x.id) && x.poster_path).slice(0, 12).map(card).join(""); } catch (e) { return ""; } };
-  const [netflix, disney] = await Promise.all([popular("netflix"), popular("disney")]);
+  const rows = await Promise.all(myPlats().map(async k => shelf("Popolari su " + PLAT[k][1], "catalog", await popular(k))));
   if (token !== shelfToken) return;
   const later = recent(db.watch).map(x => card({ id: x.id, name: x.name, poster_path: x.poster, first_air_date: x.year })).join("");
   $("shelves").innerHTML = shelf("Continua a guardare", "progress", going.join("")) + shelf("Da guardare", "watch", later) +
-    shelf("Popolari su Netflix", "catalog", netflix) + shelf("Popolari su Disney+", "catalog", disney);
+    rows.join("");
 }
 
 /* ---------- Azioni ---------- */
@@ -816,10 +836,10 @@ async function loadCatalog(reset) {
   try {
     let res, more;
     if (q.length >= 2) {
-      const j = await tmdb("/search/tv", { query: q, page });
+      const j = await both(myType(), t => tmdb("/search/" + t, { query: q, page }));
       const checked = await Promise.all(j.results.map(async s => {
         const p = platforms(await tmdb("/tv/" + s.id + "/watch/providers"));
-        const ok = st.filter === "all" ? p.length : p.includes(st.filter === "netflix" ? "Netflix" : "Disney+");
+        const ok = st.filter === "all" ? onMine(p) : p.includes(PLAT[st.filter][1]);
         return ok ? s : null;
       }));
       res = checked.filter(Boolean); more = page < j.total_pages;
@@ -831,7 +851,7 @@ async function loadCatalog(reset) {
     st.page = page;
     $("catGrid").insertAdjacentHTML("beforeend", res.filter(s => !db.blocked[s.id]).map(card).join(""));
     $("catMore").style.display = more ? "" : "none";
-    if (!$("catGrid").children.length && !more) $("catGrid").innerHTML = '<p class="muted">Nessun risultato su Netflix o Disney+ Italia.</p>';
+    if (!$("catGrid").children.length && !more) $("catGrid").innerHTML = '<p class="muted">Nessun risultato sulle tue piattaforme.</p>';
   } catch (e) { toast(e.message); }
 }
 
@@ -1040,9 +1060,9 @@ function renderMine() {
   renderSeen(); renderTrash();
 }
 function renderDiscover() {
-  tabs("discoverTabs", [["news", "Novità"], ["top", "Classifiche"]], discoverTab, "discoverTab");
-  ["news", "top"].forEach(t => $(t).classList.toggle("on", t === discoverTab));
-  if (discoverTab === "news") loadNews(); else if (!lists.top.page) loadTop(true);
+  tabs("discoverTabs", [["news", "Novità"], ["top", "Classifiche"], ["fandom", "Fandom"]], discoverTab, "discoverTab");
+  ["news", "top", "fandom"].forEach(t => $(t).classList.toggle("on", t === discoverTab));
+  if (discoverTab === "fandom") loadReviews(0); else if (discoverTab === "news") loadNews(); else if (!lists.top.page) loadTop(true);
 }
 const day = d => d.toISOString().slice(0, 10);
 const itDate = d => new Date(d).toLocaleDateString("it-IT", { day: "numeric", month: "long" });
@@ -1051,7 +1071,7 @@ async function loadNews() {
   const token = ++newsToken, now = new Date(), from = day(new Date(now - 120 * DAY));
   $("newsList").innerHTML = '<p class="muted">Cerco le novità…</p>';
   try {
-    const mineShows = [...Object.values(db.progress), ...Object.values(db.watch), ...Object.values(db.seen).filter(x => x.rating >= 4)].slice(0, 30);
+    const mineShows = [...Object.values(db.progress), ...Object.values(db.watch), ...Object.values(db.seen).filter(x => x.rating >= 4)].filter(x => x.id > 0).slice(0, 30);
     const updates = (await Promise.all(mineShows.map(async x => {
       try {
         const d = await tmdb("/tv/" + x.id);
@@ -1309,7 +1329,7 @@ const readEps = () => { try { return JSON.parse(localStorage.getItem(SEEN_EPS) |
 async function checkNews() {
   if (!db.token) return;
   newsAt = Date.now();
-  const all = [...Object.values(db.progress), ...Object.values(db.watch), ...Object.values(db.seen).filter(x => x.rating >= 4)].slice(0, 30);
+  const all = [...Object.values(db.progress), ...Object.values(db.watch), ...Object.values(db.seen).filter(x => x.rating >= 4)].filter(x => x.id > 0).slice(0, 30);
   const done = readEps(), since = day(new Date(Date.now() - 30 * DAY)), today = day(new Date());
   const found = await Promise.all(all.map(async x => {
     try {
@@ -1402,7 +1422,7 @@ function refreshPage(reset) {
 function renderSegments() {
   document.querySelectorAll("[data-seg]").forEach(el => {
     const name = el.dataset.seg;
-    el.innerHTML = [["all", "Tutte"], ["netflix", "Netflix"], ["disney", "Disney+"]]
+    el.innerHTML = [["all", "Tutte"], ...myPlats().map(k => [k, PLAT[k][1]])]
       .map(([v, l]) => `<button class="${lists[name].filter === v ? "on" : ""}" data-filter="${v}" data-list="${name}">${l}</button>`).join("");
   });
 }
@@ -1431,6 +1451,12 @@ document.addEventListener("click", e => {
   if (act === "importOld") importOld();
   if (act === "logout") logout();
   if (act === "newCode") newRecovery();
+  if (act === "plat") { const l = myPlats(), i = l.indexOf(v); i < 0 ? l.push(v) : l.length > 1 && l.splice(i, 1); setPref("plat", l.join(",")); }
+  if (act === "tipo") setPref("tipo", v);
+  if (act === "revSend") sendReview();
+  if (act === "revLike") reviewPost("/review-like", { id: +n });
+  if (act === "revDel") reviewPost("/review-delete", { id: +n });
+  if (act === "revReply") reviewPost("/review-reply", { id: +n, text: $("reply" + n).value });
   if (act === "recPick") $("recTo").value = v;
   if (act === "recSend") sendRec();
   if (act === "recAdd") dropRec(+n, true);
@@ -1463,7 +1489,55 @@ let searchTimer;
 $("q").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadCatalog(true), 400); });
 setInterval(() => { if (pageNow === "mine") renderTrash(); else purge(); }, 60000);
 
-function renderMoods() { tabs("moods", Object.entries(MOODS).map(([k, m]) => [k, m[0]]), mood, "mood"); }
+function renderPrefs() {
+  const l = myPlats();
+  $("platBar").innerHTML = Object.entries(PLAT).map(([k, p]) => `<button class="${l.includes(k) ? "on" : ""}" aria-pressed="${l.includes(k)}" data-act="plat" data-v="${k}">${p[1]}</button>`).join("");
+  tabs("typeBar", [["tv", "Serie TV"], ["movie", "Film"], ["both", "Entrambi"]], myType(), "tipo");
+}
+function setPref(k, v) {
+  db.profile = { ...db.profile, [k]: v }; save();
+  if (mood !== "any" && mood !== "short") mood = "any";
+  picked = null; shownNow.clear(); lists.catalog.page = lists.top.page = 0; lists.catalog.filter = lists.top.filter = "all";
+  renderSegments(); renderMoods(); renderRoulette();
+}
+
+/* ---------- Recensioni tra amici ---------- */
+let revShow = 0;
+async function loadReviews(show) {
+  revShow = show;
+  const box = () => $(show ? "reviews" : "feed");
+  try {
+    const r = await api(SERVER + "/reviews?show=" + show);
+    if (!r.ok) throw 0;
+    const list = (await r.json()).reviews;
+    if (revShow !== show || !box()) return;
+    const mine = list.find(x => x.mine), avg = list.reduce((a, x) => a + x.stars, 0) / list.length;
+    const form = !show ? "" : `<select id="revStars" aria-label="Voto">${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${mine?.stars === n ? "selected" : ""}>${stars(n)}</option>`).join("")}</select>
+      <input id="revPro" placeholder="Pro" maxlength="300" value="${esc(mine?.pro || "")}"><input id="revCon" placeholder="Contro" maxlength="300" value="${esc(mine?.con || "")}">
+      <input id="revBody" placeholder="La tua recensione (spoiler ammessi)" maxlength="1500" value="${esc(mine?.body || "")}">
+      <div class="row"><button class="btn" data-act="revSend">${mine ? "Aggiorna" : "Pubblica"}</button></div>`;
+    box().innerHTML = (show && list.length ? `<p><b>Media degli amici: ${avg.toFixed(1)} su 5</b></p>` : "") + form + (list.map(x => `<article style="margin:18px 0">
+      ${show ? "" : `<p data-id="${+x.show}"><b>${esc(x.title)}</b> ›</p>`}
+      <p><b>${esc(x.name)}</b> ${stars(x.stars)}</p>
+      ${x.pro ? `<p>👍 ${esc(x.pro)}</p>` : ""}${x.con ? `<p>👎 ${esc(x.con)}</p>` : ""}<p>${esc(x.body)}</p>
+      <div class="row"><button class="btn ${x.liked ? "accent" : ""}" data-act="revLike" data-n="${+x.id}">♥ Mi piace (${+x.likes})</button>${x.mine ? `<button class="btn" data-act="revDel" data-n="${+x.id}">Elimina</button>` : ""}</div>
+      ${x.replies.map(y => `<p class="muted"><b>${esc(y.name)}:</b> ${esc(y.body)}</p>`).join("")}
+      <input id="reply${+x.id}" placeholder="Rispondi" maxlength="500"><div class="row"><button class="btn" data-act="revReply" data-n="${+x.id}">Invia risposta</button></div>
+    </article>`).join("") || '<p class="muted">Ancora nessuna recensione.</p>');
+  } catch (e) { if (box()) box().innerHTML = '<p class="muted">Non riesco a caricare le recensioni, riprova.</p>'; }
+}
+async function reviewPost(path, body) {
+  try {
+    const r = await post(path, body);
+    if (!r.ok) return toast((await r.json()).error || "Non riuscito.");
+    loadReviews(revShow);
+  } catch (e) { toast("Server non raggiungibile."); }
+}
+function sendReview() {
+  reviewPost("/review", { show: current.id, title: current.name, stars: +$("revStars").value, pro: $("revPro").value, con: $("revCon").value, body: $("revBody").value });
+}
+
+function renderMoods() { tabs("moods", Object.entries(MOODS).filter(([k]) => myType() === "tv" || k === "any" || k === "short").map(([k, m]) => [k, m[0]]), mood, "mood"); }
 bindSearch($("addSeen"), $("addHits"), "addSeen", 0);
 $("authForm").addEventListener("submit", submitAuth);
 $("aSwitch").addEventListener("click", () => setMode(authMode === "login" ? "register" : "login"));

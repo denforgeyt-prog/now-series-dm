@@ -17,7 +17,7 @@ async function consiglio() {
 
 self.addEventListener("push", e => e.waitUntil((async () => {
   const c = await consiglio();
-  if (c) return self.registration.showNotification("🍿 " + c.sender + " ti ha consigliato una serie",
+  if (c) return self.registration.showNotification("🍿 " + c.sender + (c.movie ? " ti ha consigliato un film" : " ti ha consigliato una serie"),
     { body: c.title + ": vai subito a scoprirla!", icon: "icon-192.png" });
 
   let serie = [];
