@@ -329,9 +329,22 @@ async function api(url, opt = {}) {
   return r;
 }
 const snapshot = () => Object.fromEntries(LISTS.map(k => [k, db[k]]));
+const copy = x => JSON.parse(JSON.stringify(x));
+// db.base = le liste com'erano all'ultima sincronizzazione: serve a capire cosa è stato cambiato o cancellato qui
 const merge = remote => {
   const mine = db.profile?.avatar;
-  LISTS.forEach(k => db[k] = { ...db[k], ...(remote[k] || {}) });
+  LISTS.forEach(k => {
+    const local = db[k] || {}, theirs = remote[k] || {}, base = db.base?.[k];
+    if (!base) return db[k] = { ...local, ...theirs };
+    const out = {};
+    for (const id of new Set([...Object.keys(local), ...Object.keys(theirs)])) {
+      // se qui è cambiato vince questo telefono, altrimenti il server
+      const v = JSON.stringify(local[id]) !== JSON.stringify(base[id]) ? local[id] : theirs[id];
+      if (v !== undefined) out[id] = v;
+    }
+    db[k] = out;
+  });
+  db.base = copy(remote);
   // tra due avatar vince quello scelto per ultimo
   if (mine && mine.at > (db.profile.avatar?.at || 0)) db.profile.avatar = mine;
 };
@@ -344,16 +357,17 @@ async function doSync() {
       const before = changes, r = await api(SERVER + "/data");
       if (!r.ok || before !== changes) return;
       const j = await r.json();
-      if (j.rev !== db.rev) { replace(j.data); db.rev = j.rev; store(); renderAvatar(); if (pageNow === "mine") renderMine(); if (pageNow === "home") renderShelves(); }
+      if (j.rev !== db.rev) { replace(j.data); db.base = copy(j.data); db.rev = j.rev; store(); renderAvatar(); if (pageNow === "mine") renderMine(); if (pageNow === "home") renderShelves(); }
+      else if (!db.base) { db.base = copy(snapshot()); store(); }
       return;
     }
     for (let i = 0; i < 3; i++) {
-      const before = changes;
+      const before = changes, sent = copy(snapshot());
       const r = await api(SERVER + "/data", { method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ data: snapshot(), rev: db.rev || 0 }) });
+        body: JSON.stringify({ data: sent, rev: db.rev || 0 }) });
       if (r.status === 409) { const j = await r.json(); merge(j.data); db.rev = j.rev; store(); renderAvatar(); continue; }
       if (!r.ok) return;
-      db.rev = (await r.json()).rev; db.dirty = before !== changes; store();
+      db.rev = (await r.json()).rev; db.base = sent; db.dirty = before !== changes; store();
       if (!db.dirty) return;
     }
   } catch (e) {}
@@ -391,7 +405,7 @@ async function submitAuth(e) {
     const j = await post.json();
     if (!post.ok) throw new Error(j.error);
     // le liste di un altro account non vanno mescolate
-    if (db.user && db.user !== j.name) replace({});
+    if (db.user && db.user !== j.name) { replace({}); delete db.base; }
     Object.assign(db, { token: j.token, user: j.name, owner: j.owner, rev: -1, dirty: false });
     const r = await api(SERVER + "/data");
     if (!r.ok) throw new Error("Non riesco a caricare le liste, riprova.");
@@ -408,7 +422,7 @@ async function logout() {
   await sync();
   if (db.dirty) return toast("Liste non ancora salvate. Controlla la connessione e riprova.");
   try { await api(SERVER + "/logout", { method: "POST" }); } catch (e) {}
-  replace({}); delete db.token; delete db.user; delete db.owner; delete db.rev; store(); renderAvatar();
+  replace({}); delete db.token; delete db.user; delete db.owner; delete db.rev; delete db.base; store(); renderAvatar();
   picked = null; renderRoulette(); goPage("home"); renderNews(); showAuth();
 }
 let toastTimer;
@@ -485,20 +499,29 @@ function watchLinks(s) {
   const q = encodeURIComponent(s.name);
   return platforms(s["watch/providers"]).map(p => p === "Netflix"
     ? `<a class="play" data-netflix="${s.id}" href="https://www.netflix.com/search?q=${q}" target="_blank" rel="noopener">▶ Guarda su Netflix</a>`
-    : `<a class="play" data-copy="${esc(s.name)}" href="https://www.disneyplus.com/search" target="_blank" rel="noopener">▶ Apri Disney+</a>`).join("");
+    : `<a class="play" data-disney="${s.id}" data-copy="${esc(s.name)}" href="https://www.disneyplus.com/search" target="_blank" rel="noopener">▶ Apri Disney+</a>`).join("");
 }
-// se esiste il codice Netflix della serie, il pulsante porta direttamente alla sua pagina
+// se Wikidata ha il codice Netflix o Disney+ della serie, il pulsante porta direttamente alla sua pagina
 async function upgradeLinks(s) {
   const q = s.external_ids?.wikidata_id;
-  if (!q || !platforms(s["watch/providers"]).includes("Netflix")) return;
+  if (!q || !platforms(s["watch/providers"]).length) return;
   try {
     const ck = "wd:" + q;
     if (!cache.has(ck)) {
-      const j = await (await fetch("https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&property=P1874&entity=" + encodeURIComponent(q))).json();
-      cache.set(ck, j.claims?.P1874?.[0]?.mainsnak?.datavalue?.value || "");
+      const j = await (await fetch("https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&entity=" + encodeURIComponent(q))).json();
+      if (!j.claims) return;
+      const val = p => j.claims[p]?.find(c => c.rank !== "deprecated")?.mainsnak?.datavalue?.value || "";
+      cache.set(ck, { netflix: val("P1874"), browse: val("P13902"), series: val("P7596") });
     }
-    const id = cache.get(ck);
-    if (/^\d+$/.test(id)) document.querySelectorAll(`[data-netflix="${s.id}"]`).forEach(a => a.href = "https://www.netflix.com/title/" + id);
+    const { netflix, browse, series } = cache.get(ck);
+    if (/^\d+$/.test(netflix)) document.querySelectorAll(`[data-netflix="${s.id}"]`).forEach(a => a.href = "https://www.netflix.com/title/" + netflix);
+    // Disney+: prima l'indirizzo nuovo, altrimenti quello vecchio delle serie
+    const disney = /^entity-[0-9a-f-]{36}$/i.test(browse) ? "https://www.disneyplus.com/browse/" + browse
+      : /^[A-Za-z0-9]+$/.test(series) ? "https://www.disneyplus.com/series/wp/" + series : "";
+    if (disney) document.querySelectorAll(`[data-disney="${s.id}"]`).forEach(a => {
+      a.href = disney; delete a.dataset.copy; // link diretto: non serve copiare il titolo
+      if (a.classList.contains("play")) a.textContent = "▶ Guarda su Disney+";
+    });
   } catch (e) {}
 }
 document.addEventListener("click", e => {
@@ -512,7 +535,7 @@ function watchIcons(s) {
   return platforms(s["watch/providers"]).map(p => {
     const net = p === "Netflix";
     const logo = list.find(x => x.provider_name.toLowerCase().includes(net ? "netflix" : "disney"))?.logo_path;
-    return `<a class="go" ${net ? `data-netflix="${s.id}" href="https://www.netflix.com/search?q=${q}"` : `data-copy="${esc(s.name)}" href="https://www.disneyplus.com/search"`}
+    return `<a class="go" ${net ? `data-netflix="${s.id}" href="https://www.netflix.com/search?q=${q}"` : `data-disney="${s.id}" data-copy="${esc(s.name)}" href="https://www.disneyplus.com/search"`}
       target="_blank" rel="noopener" aria-label="Guarda su ${p}">${logo ? `<img src="${img(logo, "w92")}" alt="">` : net ? "N" : "D+"}</a>`;
   }).join("");
 }
@@ -643,7 +666,7 @@ async function spin() {
 }
 
 function renderRoulette(loading) {
-  $("avatar").textContent = db.user ? db.user[0].toUpperCase() : "DM";
+  renderAvatar();
   if (loading) {
     $("roulette").innerHTML = `<div class="wheel" style="padding-top:110px"><img class="poster" src="${NOIMG}" alt=""><h2>${esc(loading)}</h2></div>`;
     return;
@@ -711,8 +734,12 @@ function discard(show) {
   db.blocked[show.id] = 1; delete db.seen[show.id]; delete db.watch[show.id]; delete db.progress[show.id];
   db.trash[show.id] = { ...slim(show), at: Date.now() };
   save(); toast("Scartata. Puoi recuperarla entro 24 ore.");
-  document.querySelectorAll(`#catGrid [data-id="${show.id}"], #topList [data-id="${show.id}"]`).forEach(x => x.remove());
-  picked = null; spin(); refreshPage(true);
+  document.querySelectorAll(`#catGrid [data-id="${show.id}"], #topList [data-id="${show.id}"], #groupResult [data-id="${show.id}"]`).forEach(x => x.remove());
+  // in Home estrae un'altra serie, altrove resti dove sei
+  if (pageNow === "home") { picked = null; spin(); return; }
+  closeSheet();
+  if (picked?.d.id === show.id) { picked = null; renderRoulette(); }
+  refreshPage();
 }
 function rate(show, n) {
   db.seen[show.id] = { ...slim(show), rating: n };
@@ -990,7 +1017,7 @@ const myAvatar = () => db.profile?.avatar;
 const avatarSrc = p => esc(p.startsWith("data:image/") || p.startsWith("https://static.tvmaze.com/") ? p : img(p, "w300"));
 function renderAvatar() {
   const a = db.token && myAvatar();
-  $("avatar").innerHTML = a?.poster ? `<img src="${avatarSrc(a.poster)}" alt="">` : "DM";
+  $("avatar").innerHTML = a?.poster ? `<img src="${avatarSrc(a.poster)}" alt="">` : esc(db.user ? db.user[0].toUpperCase() : "DM");
 }
 const avatarTools = `<p class="muted">Oppure carica una tua immagine del personaggio:</p><input type="file" id="avatarFile" accept="image/*">
   <div class="row"><button class="btn" data-act="pickAvatar" data-v="-1">Togli avatar</button></div>`;
@@ -1057,7 +1084,8 @@ async function uploadAvatar(file) {
 }
 
 async function backup() {
-  const { keys, ...data } = db;
+  // mai nel file: token di accesso e dati di sincronizzazione
+  const { keys, token, user, owner, rev, dirty, base, ...data } = db;
   const file = new File([JSON.stringify(data)], "nowseries-backup.json", { type: "application/json" });
   if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); } catch (e) {} return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
