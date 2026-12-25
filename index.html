@@ -215,6 +215,24 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 #typeBar{margin-bottom:6px}
 #home .wall{height:min(60vh,600px)}
 #home .cine{height:min(64vh,620px)}
+/* ---------- recensioni ---------- */
+.rev-sum{display:flex;gap:20px;align-items:center;margin:8px 0 14px}
+.rev-sum>div:first-child{text-align:center}.rev-sum>div:first-child>b{font-size:48px;letter-spacing:-2px;line-height:1.1}
+.rev-sum small{display:block;color:var(--muted);font-size:12px}
+.rev-bars{flex:1}.rev-bars>div{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--muted);line-height:16px}
+.rev-bars i{flex:1;height:6px;border-radius:3px;background:#2c2c2e;overflow:hidden}.rev-bars em{display:block;height:100%;background:var(--accent)}
+.rev-card{background:#1c1c1e;border:1px solid #ffffff14;border-radius:20px;padding:16px;margin:12px 0;overflow-wrap:anywhere}
+.rev-card p{margin:10px 0 0;line-height:1.5}.rev-card .rev-title{margin:0 0 10px}
+.rev-card input,.rev-card textarea{background:#000;margin:6px 0}
+.rev-card textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:13px;padding:14px;font:inherit;font-size:16px;color:var(--text);resize:vertical}
+.rev-send{width:100%;margin-top:8px}
+.rev-head{display:flex;gap:12px;align-items:center}
+.rev-av{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:#38383c}
+.rev-card .rev-pro{color:#7ee08a}.rev-card .rev-con{color:#ff9d96}
+.rev-actions{display:flex;gap:8px;margin:12px 0 4px}
+.rev-actions button{border-radius:20px;background:#2c2c2e;padding:8px 14px;font-size:13px;font-weight:600}
+.rev-actions button.on{color:#ff453a}
+.rev-card summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:600;padding:8px 0}
 </style>
 </head>
 <body>
@@ -268,7 +286,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
     <div class="sub" id="seen">
       <input id="addSeen" type="search" placeholder="Aggiungi una serie già vista (anche HBO, Prime…)">
       <div id="addHits"></div>
-      <p class="muted">Dal tuo voto più alto al più basso.</p><div id="seenList"></div>
+      <p class="muted">Prima quelli con la tua recensione pubblica più alta.</p><div id="seenList"></div>
     </div>
     <div class="sub" id="trash"><p class="muted">Hai 24 ore per recuperare i titoli scartati.</p><div id="trashList"></div></div>
   </section>
@@ -662,8 +680,7 @@ async function openShow(id) {
       <div class="row"><select id="pSeason" aria-label="Stagione">${seasonsOf(s).map(x => `<option value="${x.season_number}" ${db.progress[s.id]?.s === x.season_number ? "selected" : ""}>Stagione ${x.season_number}</option>`).join("")}</select>
         <select id="pEpisode" aria-label="Episodio"></select></div>
       <div class="row"><button class="btn" data-act="saveProgress">Salva a che punto sono</button></div>`}
-      <h3>L'hai già vista? Dai il tuo voto</h3>
-      <div class="rate">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= (db.seen[s.id]?.rating || 0) ? "on" : ""}" data-act="rate" data-n="${n}" aria-label="${n} stelle">★</button>`).join("")}</div>
+      <div class="row"><button class="btn" data-act="markSeen">${db.seen[s.id] ? "✓ " : ""}${s.id < 0 ? "Già visto" : "Già vista"}</button></div>
       <div class="row">
         <button class="btn" data-act="discard">Non mi piace</button>
         <button class="btn accent" data-act="next">Estrai un'altra</button>
@@ -816,18 +833,22 @@ function discard(show) {
   if (picked?.d.id === show.id) { picked = null; renderRoulette(); }
   refreshPage();
 }
-function rate(show, n) {
-  db.seen[show.id] = { ...slim(show), rating: n };
+function markWatched(show) {
+  db.seen[show.id] = { ...slim(show), rating: 0, ...db.seen[show.id] };
   delete db.watch[show.id]; delete db.progress[show.id];
   delete db.blocked[show.id]; delete db.trash[show.id];
-  save(); toast("Salvata: " + stars(n));
+  save(); toast((show.id < 0 ? "Segnato come visto." : "Segnata come vista.") + " Aprila per scrivere una recensione.");
 }
-function askRating(show) {
-  openToken++; current = show;
-  $("sheet").classList.add("show");
-  $("sheetBody").innerHTML = `<button class="btn" data-act="close">‹ Annulla</button>
-    <div style="text-align:center;margin-top:60px"><h2>${esc(show.name)}</h2><p class="muted">Quanto ti è piaciuta?</p></div>
-    <div class="rate">${[1, 2, 3, 4, 5].map(n => `<button data-act="rateNext" data-n="${n}" aria-label="${n} stelle">★</button>`).join("")}</div>`;
+// il voto della libreria è solo quello della recensione pubblica
+function syncReview(id, mine) {
+  const x = db.seen[id];
+  if (!x) return;
+  const n = mine ? +mine.stars : 0;
+  if (mine ? x.rev === n : !x.rev) return;
+  x.rating = x.rev = n;
+  if (!n) delete x.rev;
+  save();
+  if (pageNow === "mine") renderSeen();
 }
 
 /* ---------- Catalogo e classifiche ---------- */
@@ -892,9 +913,9 @@ function purge() {
   if (changed) save();   // l'id resta in db.blocked: non tornerà più
 }
 function renderSeen() {
-  const all = ofKind(db.seen).sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+  const all = ofKind(db.seen).sort((a, b) => (b.rev || 0) - (a.rev || 0) || a.name.localeCompare(b.name));
   $("seenList").innerHTML = all.map((s, i) => `<div class="item" data-id="${s.id}"><b class="muted">${i + 1}</b>
-    <img src="${img(s.poster, "w185")}" alt=""><div><b>${esc(s.name)}</b><div class="stars">${stars(s.rating)}</div></div></div>`).join("")
+    <img src="${img(s.poster, "w185")}" alt=""><div><b>${esc(s.name)}</b>${s.rev ? `<div class="stars">${stars(s.rev)}</div>` : '<p class="muted" style="margin:3px 0">Scrivi una recensione</p>'}</div></div>`).join("")
     || `<p class="muted">${mineKind === "movie" ? "Ancora nessun film visto." : "Ancora nessuna serie vista."}</p>`;
 }
 function renderTrash() {
@@ -1459,12 +1480,9 @@ document.addEventListener("click", e => {
   if (act === "moreTop") loadTop();
   if (act === "discard") discard(current);
   if (act === "discardPick") discard(picked.d);
-  if (act === "seenPick") askRating(picked.d);
-  if (act === "rate") { rate(current, +n); el.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.n <= +n)); if (picked?.d.id === current.id) { picked = null; renderRoulette(); } }
-  if (act === "rateNext") {
-    rate(current, +n);
-    if (pageNow === "home") { picked = null; spin(); } else { closeSheet(); renderMine(); }
-  }
+  if (act === "seenPick") { markWatched(picked.d); picked = null; spin(); }
+  if (act === "markSeen") { markWatched(current); el.textContent = current.id < 0 ? "✓ Già visto" : "✓ Già vista"; if (picked?.d.id === current.id) { picked = null; renderRoulette(); } }
+  if (act === "revStar") { $("revStars").value = n; el.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.n <= +n)); }
   if (act === "restore") { delete db.trash[rid]; delete db.blocked[rid]; lists.catalog.page = lists.top.page = 0; save(); renderTrash(); toast("Serie recuperata."); }
   if (act === "importOld") importOld();
   if (act === "logout") logout();
@@ -1492,7 +1510,7 @@ document.addEventListener("click", e => {
   if (act === "dropShow") { people[+p].shows.splice(+v, 1); renderPeople(); }
   if (act === "genre") { const g = people[+p].genres, i = g.indexOf(+v); i < 0 ? g.push(+v) : g.splice(i, 1); el.classList.toggle("on", i < 0); }
   if (act === "group") group();
-  if (act === "addSeen") { $("addSeen").value = ""; $("addHits").innerHTML = ""; const x = found[v]; askRating({ ...x, genres: (x.genre_ids || []).map(id => ({ id })) }); el.blur(); }
+  if (act === "addSeen") { $("addSeen").value = ""; $("addHits").innerHTML = ""; const x = found[v]; markWatched({ ...x, genres: (x.genre_ids || []).map(id => ({ id })) }); renderMine(); el.blur(); }
   if (act === "backup") backup();
   if (act === "pickAvatar") pickAvatar(+v);
   if (act === "avatarShow") renderAvatarPics(+v);
@@ -1530,19 +1548,28 @@ async function loadReviews(show) {
     if (!r.ok) throw 0;
     const list = (await r.json()).reviews;
     if (revShow !== show || !box()) return;
-    const mine = list.find(x => x.mine), avg = list.reduce((a, x) => a + x.stars, 0) / list.length;
-    const form = !show ? "" : `<select id="revStars" aria-label="Voto">${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${mine?.stars === n ? "selected" : ""}>${stars(n)}</option>`).join("")}</select>
-      <input id="revPro" placeholder="Pro" maxlength="300" value="${esc(mine?.pro || "")}"><input id="revCon" placeholder="Contro" maxlength="300" value="${esc(mine?.con || "")}">
-      <input id="revBody" placeholder="La tua recensione (spoiler ammessi)" maxlength="1500" value="${esc(mine?.body || "")}">
-      <div class="row"><button class="btn" data-act="revSend">${mine ? "Aggiorna" : "Pubblica"}</button></div>`;
-    box().innerHTML = (show && list.length ? `<p><b>Media degli amici: ${avg.toFixed(1)} su 5</b></p>` : "") + form + (list.map(x => `<article style="margin:18px 0">
-      ${show ? "" : `<p data-id="${+x.show}"><b>${esc(x.title)}</b> ›</p>`}
-      <p><b>${esc(x.name)}</b> ${stars(x.stars)}</p>
-      ${x.pro ? `<p>👍 ${esc(x.pro)}</p>` : ""}${x.con ? `<p>👎 ${esc(x.con)}</p>` : ""}<p>${esc(x.body)}</p>
-      <div class="row"><button class="btn ${x.liked ? "accent" : ""}" data-act="revLike" data-n="${+x.id}">♥ Mi piace (${+x.likes})</button>${x.mine ? `<button class="btn" data-act="revDel" data-n="${+x.id}">Elimina</button>` : ""}</div>
-      ${x.replies.map(y => `<p class="muted"><b>${esc(y.name)}:</b> ${esc(y.body)}</p>`).join("")}
-      <input id="reply${+x.id}" placeholder="Rispondi" maxlength="500"><div class="row"><button class="btn" data-act="revReply" data-n="${+x.id}">Invia risposta</button></div>
-    </article>`).join("") || '<p class="muted">Ancora nessuna recensione.</p>');
+    const mine = list.find(x => x.mine), avg = list.length ? list.reduce((a, x) => a + x.stars, 0) / list.length : 0;
+    if (show) syncReview(show, mine);
+    const summary = !show ? "" : !list.length ? "" : `<div class="rev-sum">
+      <div><b>${avg.toFixed(1).replace(".", ",")}</b><div class="stars">${stars(Math.round(avg))}</div><small>${list.length === 1 ? "1 recensione" : list.length + " recensioni"}</small></div>
+      <div class="rev-bars">${[5, 4, 3, 2, 1].map(n => `<div><span>${n}</span><i><em style="width:${100 * list.filter(x => x.stars === n).length / list.length}%"></em></i></div>`).join("")}</div></div>`;
+    const form = !show ? "" : `<div class="rev-card">
+      <b>${mine ? "La tua recensione" : "Scrivi la tua recensione"}</b>
+      <div class="rate">${[1, 2, 3, 4, 5].map(n => `<button class="${n <= (mine?.stars || 0) ? "on" : ""}" data-act="revStar" data-n="${n}" aria-label="${n} stelle">★</button>`).join("")}</div>
+      <input type="hidden" id="revStars" value="${mine?.stars || 0}">
+      <textarea id="revBody" rows="3" placeholder="Cosa ne pensi? (spoiler ammessi)" maxlength="1500">${esc(mine?.body || "")}</textarea>
+      <input id="revPro" placeholder="👍 Pro" maxlength="300" value="${esc(mine?.pro || "")}"><input id="revCon" placeholder="👎 Contro" maxlength="300" value="${esc(mine?.con || "")}">
+      <button class="btn primary rev-send" data-act="revSend">${mine ? "Aggiorna" : "Pubblica"}</button></div>`;
+    box().innerHTML = summary + form + (list.map(x => `<article class="rev-card">
+      ${show ? "" : `<p class="rev-title" data-id="${+x.show}"><b>${esc(x.title)}</b> ›</p>`}
+      <div class="rev-head"><span class="rev-av">${esc(String(x.name || "?").slice(0, 1).toUpperCase())}</span><div><b>${esc(x.name)}</b><div class="stars">${stars(x.stars)}</div></div></div>
+      ${x.body ? `<p>${esc(x.body)}</p>` : ""}
+      ${x.pro ? `<p class="rev-pro">👍 ${esc(x.pro)}</p>` : ""}${x.con ? `<p class="rev-con">👎 ${esc(x.con)}</p>` : ""}
+      <div class="rev-actions"><button class="${x.liked ? "on" : ""}" data-act="revLike" data-n="${+x.id}">♥ ${+x.likes}</button>${x.mine ? `<button data-act="revDel" data-n="${+x.id}">Elimina</button>` : ""}</div>
+      <details><summary>${x.replies.length ? "Risposte (" + x.replies.length + ")" : "Rispondi"}</summary>
+        ${x.replies.map(y => `<p class="muted"><b>${esc(y.name)}:</b> ${esc(y.body)}</p>`).join("")}
+        <input id="reply${+x.id}" placeholder="La tua risposta" maxlength="500"><button class="btn" data-act="revReply" data-n="${+x.id}">Invia</button></details>
+    </article>`).join("") || '<p class="muted">Ancora nessuna recensione. Scrivi la prima.</p>');
   } catch (e) { if (box()) box().innerHTML = '<p class="muted">Non riesco a caricare le recensioni, riprova.</p>'; }
 }
 async function reviewPost(path, body) {
@@ -1552,7 +1579,10 @@ async function reviewPost(path, body) {
     loadReviews(revShow);
   } catch (e) { toast("Server non raggiungibile."); }
 }
-function sendReview() {
+async function sendReview() {
+  const show = current, n = +$("revStars").value;
+  if (!n) return toast("Tocca le stelle per dare un voto.");
+  if (!db.seen[show.id] && !db.progress[show.id]) markWatched(show);
   reviewPost("/review", { show: current.id, title: current.name, stars: +$("revStars").value, pro: $("revPro").value, con: $("revCon").value, body: $("revBody").value });
 }
 
