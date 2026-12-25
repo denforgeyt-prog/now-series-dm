@@ -888,8 +888,21 @@ function saveProgress(show) {
   delete db.seen[show.id]; delete db.watch[show.id]; delete db.blocked[show.id]; delete db.trash[show.id];
   save(); toast("Salvata in In corso.");
 }
-function nextEpisode(id) {
-  const p = db.progress[id];
+async function nextEpisode(id) {
+  let p = db.progress[id];
+  if (!p) return;
+  // alla fine degli episodi salvati controllo se ne sono usciti di nuovi
+  if (p.e >= p.eps[p.s] && !p.eps[p.s + 1]) {
+    const before = p.s + "x" + p.e;
+    try {
+      const r = await api(SERVER + "/tmdb/tv/" + id + "?language=it-IT");
+      if (!r.ok) throw new Error();
+      const list = seasonsOf(await r.json());
+      p = db.progress[id];
+      if (!p || p.s + "x" + p.e !== before) return;
+      list.forEach(x => p.eps[x.season_number] = x.episode_count);
+    } catch (e) { return toast("Non riesco a controllare i nuovi episodi, riprova."); }
+  }
   if (p.e < p.eps[p.s]) p.e++;
   else if (p.eps[p.s + 1]) { p.s++; p.e = 1; }
   else return toast("Sei all'ultimo episodio disponibile. Aprila per dare il voto.");
@@ -1095,6 +1108,7 @@ async function restoreBackup(file) {
     const d = JSON.parse(await file.text());
     if (!d.seen || !d.blocked) throw new Error();
     for (const k of ["seen", "trash", "blocked", "watch", "progress"]) Object.assign(db[k], d[k] || {});
+    if (d.profile?.avatar?.poster) setAvatar(d.profile.avatar.poster);
     save(); toast("Backup ripristinato.");
   } catch (e) { toast("File di backup non valido."); }
 }
