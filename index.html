@@ -205,6 +205,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 
 <main>
   <section class="page active" id="home">
+    <div id="recs"></div>
     <div id="roulette"></div>
     <div class="row"><button class="btn" data-act="game">🏆 Qual è la tua serie preferita?</button></div>
     <h3>Che serata è?</h3>
@@ -438,7 +439,7 @@ async function submitAuth(e) {
     const remote = await r.json();
     merge(remote.data); db.rev = remote.rev; save(); await sync();
     $("aPass").value = ""; $("aInvite").value = ""; $("aCode").value = ""; $("aMsg").textContent = ""; $("auth").classList.remove("show");
-    picked = null; renderRoulette(); goPage("home"); renderAvatar(); toast("Ciao " + j.name + "!"); checkNews();
+    picked = null; renderRoulette(); goPage("home"); renderAvatar(); toast("Ciao " + j.name + "!"); checkNews(); loadRecs();
     setMode("login");
     if (j.recovery) showCode(j.recovery);
   } catch (err) {
@@ -451,7 +452,7 @@ async function logout() {
   if (db.dirty) return toast("Liste non ancora salvate. Controlla la connessione e riprova.");
   try { await api(SERVER + "/logout", { method: "POST" }); } catch (e) {}
   replace({}); delete db.token; delete db.user; delete db.owner; delete db.rev; delete db.base; store(); renderAvatar();
-  picked = null; renderRoulette(); goPage("home"); renderNews(); showAuth();
+  picked = null; renderRoulette(); goPage("home"); renderNews(); recs = []; renderRecs(); showAuth();
 }
 let toastTimer;
 function toast(t) {
@@ -612,6 +613,10 @@ async function openShow(id) {
         <div class="score"><b>${s.vote_average ? s.vote_average.toFixed(1) : "n/d"}</b><small>TMDB</small></div>
       </div>
       <div class="row"><button class="btn" data-act="watch">${db.watch[s.id] ? "✓ In Da guardare" : "+ Da guardare"}</button></div>
+      <h3>Consiglia a un amico</h3>
+      <input id="recTo" placeholder="Nome utente del tuo amico" autocapitalize="none" autocorrect="off" maxlength="20">
+      <input id="recMsg" placeholder="Due righe (facoltative)" maxlength="200">
+      <div class="row"><button class="btn" data-act="recSend">Consiglia</button></div>
       <h3>La stai guardando?</h3>
       <div class="row"><select id="pSeason" aria-label="Stagione">${seasonsOf(s).map(x => `<option value="${x.season_number}" ${db.progress[s.id]?.s === x.season_number ? "selected" : ""}>Stagione ${x.season_number}</option>`).join("")}</select>
         <select id="pEpisode" aria-label="Episodio"></select></div>
@@ -906,6 +911,45 @@ function fillEpisodes(sel) {
   const x = seasonsOf(current).find(x => x.season_number === +$("pSeason").value);
   $("pEpisode").innerHTML = Array.from({ length: x?.episode_count || 1 }, (_, i) =>
     `<option value="${i + 1}" ${i + 1 === sel ? "selected" : ""}>Episodio ${i + 1}</option>`).join("");
+}
+/* ---------- Consigli tra amici ---------- */
+let recs = [];
+const post = (path, body) => api(SERVER + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+function renderRecs() {
+  $("recs").innerHTML = recs.map(r => `<h3>${esc(r.sender)} ti consiglia</h3>
+    <button data-id="${+r.show}" aria-label="Apri ${esc(r.title)}"><img src="${esc(img(r.poster))}" alt="" style="width:110px;border-radius:12px"></button>
+    <p><b>${esc(r.title)}</b>${r.msg ? `<br><span class="muted">“${esc(r.msg)}”</span>` : ""}</p>
+    <div class="row"><button class="btn" data-act="recAdd" data-n="${+r.id}">+ Da guardare</button><button class="btn" data-act="recDrop" data-n="${+r.id}">Ignora</button></div>`).join("");
+}
+async function loadRecs() {
+  if (!db.token) { recs = []; return renderRecs(); }
+  const user = db.user;
+  try {
+    const r = await api(SERVER + "/recommendations");
+    if (!r.ok) return;
+    const j = await r.json();
+    if (db.user === user) { recs = j.recs; renderRecs(); }
+  } catch (e) {}
+}
+async function sendRec() {
+  const to = $("recTo").value.trim();
+  if (!to) return toast("Scrivi il nome utente del tuo amico.");
+  try {
+    const r = await post("/recommend", { to, msg: $("recMsg").value, show: current.id, title: current.name, poster: current.poster_path });
+    const j = await r.json();
+    if (!r.ok) return toast(j.error);
+    $("recTo").value = $("recMsg").value = ""; toast("Consiglio inviato!");
+  } catch (e) { toast("Server non raggiungibile."); }
+}
+async function dropRec(id, add) {
+  const rec = recs.find(x => x.id === id);
+  if (!rec) return;
+  try {
+    if (add) addWatch(await details(rec.show));
+    const r = await post("/recommend-delete", { id });
+    if (!r.ok) return;
+    recs = recs.filter(x => x.id !== id); renderRecs();
+  } catch (e) { toast("Non riesco adesso, riprova."); }
 }
 function addWatch(show) {
   db.watch[show.id] = { ...slim(show), at: Date.now() };
@@ -1307,7 +1351,7 @@ function goPage(id) {
   document.querySelectorAll(".bar [data-page]").forEach(b => b.classList.toggle("on", b.dataset.page === id));
 }
 function refreshPage(reset) {
-  if (pageNow === "home") renderShelves();
+  if (pageNow === "home") { renderShelves(); loadRecs(); }
   if (pageNow === "mine") { renderMine(); renderNews(); }
   if (pageNow === "together" && !people.length) setPeople(3);
   if (pageNow === "catalog" && (reset || !lists.catalog.page)) loadCatalog(true);
@@ -1345,6 +1389,9 @@ document.addEventListener("click", e => {
   if (act === "importOld") importOld();
   if (act === "logout") logout();
   if (act === "newCode") newRecovery();
+  if (act === "recSend") sendRec();
+  if (act === "recAdd") dropRec(+n, true);
+  if (act === "recDrop") dropRec(+n, false);
   if (act === "mood") { mood = v; renderMoods(); spin(); }
   if (act === "watch") { addWatch(current); el.textContent = "✓ In Da guardare"; if (picked?.d.id === current.id) { picked = null; renderRoulette(); } }
   if (act === "watchPick") { addWatch(picked.d); picked = null; spin(); }
@@ -1382,10 +1429,11 @@ $("eye").addEventListener("click", () => {
   const show = $("aPass").type === "password";
   $("aPass").type = show ? "text" : "password"; $("eye").textContent = show ? "Nascondi" : "Mostra";
 });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadRecs(); });
 document.addEventListener("visibilitychange", () => sync().then(() => { if (!document.hidden && Date.now() - newsAt > 3600000) checkNews(); }));
 window.addEventListener("online", () => sync());
 purge(); renderSegments(); renderMoods(); renderRoulette(); renderAvatar();
-if (db.token) sync().then(checkNews); else showAuth();
+if (db.token) { sync().then(checkNews); loadRecs(); } else showAuth();
 </script>
 </body>
 </html>
