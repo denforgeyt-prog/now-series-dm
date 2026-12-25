@@ -304,6 +304,7 @@ function save() {
 function store() {
   try { localStorage.setItem(STORE, JSON.stringify(db)); }
   catch (e) { toast("Impossibile salvare: memoria del browser non disponibile."); }
+  saveNotifyState();
 }
 
 /* ---------- Account e sincronizzazione ---------- */
@@ -801,10 +802,12 @@ function openSettings() {
     <div class="row"><button class="btn" data-act="logout">Esci</button></div>
     ${db.owner ? `<h3>Le tue vecchie liste</h3>
     <div class="row"><button class="btn" data-act="importOld">Importa le liste di Denis</button></div>` : ""}
+    <h3>Notifiche</h3><div id="pushBox"><p class="muted">Un attimo…</p></div>
     <h3>Backup</h3><p class="muted">Salva voti e liste in un file (senza chiavi) per non perderli.</p>
     <div class="row"><button class="btn" data-act="backup">Salva backup</button></div>
     <p class="muted">Per ripristinare, scegli il file:</p><input type="file" id="restore" accept=".json,application/json">`;
   $("restore").addEventListener("change", e => e.target.files[0] && restoreBackup(e.target.files[0]));
+  preparePush();
 }
 async function importOld() {
   const seen = ["Breaking Bad","Better Call Saul","Dexter","Game of Thrones","You","The Boys","The Walking Dead","Loki","Prison Break","Lost","From","Hannibal","Ozark","Narcos","Banshee","Dark"];
@@ -1090,6 +1093,50 @@ function markSeen(id) {
   renderNews();
 }
 
+/* ---------- Notifiche ---------- */
+const NOTIFY = "https://notifiche.denforgeyt.workers.dev";
+const canPush = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+let pushKey = null;
+// il service worker legge da qui i titoli delle serie in corso
+function saveNotifyState() {
+  if (!window.caches) return;
+  const names = Object.values(db.progress || {}).map(x => x.name);
+  caches.open("ns-notifiche").then(c => c.put("stato", new Response(JSON.stringify(names)))).catch(() => {});
+}
+async function preparePush() {
+  const box = $("pushBox");
+  if (!box) return;
+  if (!canPush()) return box.innerHTML = '<p class="muted">Su iPhone apri il sito in Safari, tocca Condividi → Aggiungi alla schermata Home, poi apri l\'app da lì.</p>';
+  try {
+    const reg = await navigator.serviceWorker.register("sw.js");
+    const on = await reg.pushManager.getSubscription();
+    if (!on) pushKey = (await (await fetch(NOTIFY + "/key")).json()).key;
+    box.innerHTML = `<div class="row"><button class="btn" data-act="${on ? "pushOff" : "pushOn"}">${on ? "Disattiva le notifiche" : "🔔 Attiva le notifiche"}</button></div>`;
+  } catch (e) { box.innerHTML = '<p class="muted">Notifiche non disponibili: controlla il Worker "notifiche".</p>'; }
+}
+const postPush = async (path, endpoint) => (await fetch(NOTIFY + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ endpoint }) })).json();
+async function pushOn() {
+  try {
+    if (await Notification.requestPermission() !== "granted") return toast("Permesso negato: puoi cambiarlo nelle impostazioni del telefono.");
+    const reg = await navigator.serviceWorker.ready;
+    const raw = atob(pushKey.replace(/-/g, "+").replace(/_/g, "/"));
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) });
+    saveNotifyState();
+    const j = await postPush("/subscribe", sub.endpoint);
+    if (!j.ok) { await sub.unsubscribe(); throw new Error(); }
+    toast("Notifiche attivate! Ne arriva subito una di prova.");
+  } catch (e) { toast("Non riesco ad attivare le notifiche."); }
+  preparePush();
+}
+async function pushOff() {
+  try {
+    const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    if (sub) { await postPush("/unsubscribe", sub.endpoint).catch(() => {}); await sub.unsubscribe(); }
+    toast("Notifiche disattivate.");
+  } catch (e) { toast("Non riesco a disattivarle."); }
+  preparePush();
+}
+
 /* ---------- Navigazione ---------- */
 let pageNow = "home";
 function goPage(id) {
@@ -1150,6 +1197,8 @@ document.addEventListener("click", e => {
   if (act === "addSeen") { $("addSeen").value = ""; $("addHits").innerHTML = ""; const x = found[v]; askRating({ ...x, genres: (x.genre_ids || []).map(id => ({ id })) }); el.blur(); }
   if (act === "backup") backup();
   if (act === "game") startGame();
+  if (act === "pushOn") pushOn();
+  if (act === "pushOff") pushOff();
   if (act === "duel") chooseDuel(+v);
   if (act === "goto") { if (v !== "catalog") mineTab = v; goPage(v === "catalog" ? "catalog" : "mine"); refreshPage(); window.scrollTo(0, 0); }
 });
