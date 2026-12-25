@@ -205,6 +205,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 .rec-info p{margin:0 0 4px}
 .rec .row{display:flex;flex-wrap:nowrap;gap:10px;margin:12px 0 0}
 .rec .row .btn{flex:1;margin:0;padding:12px 8px}
+#recFriends:empty{display:none}
 </style>
 </head>
 <body>
@@ -448,7 +449,7 @@ async function submitAuth(e) {
     const remote = await r.json();
     merge(remote.data); db.rev = remote.rev; save(); await sync();
     $("aPass").value = ""; $("aInvite").value = ""; $("aCode").value = ""; $("aMsg").textContent = ""; $("auth").classList.remove("show");
-    picked = null; renderRoulette(); goPage("home"); renderAvatar(); toast("Ciao " + j.name + "!"); checkNews(); loadRecs();
+    picked = null; renderRoulette(); goPage("home"); renderAvatar(); toast("Ciao " + j.name + "!"); checkNews(); loadRecs(); linkDevice();
     setMode("login");
     if (j.recovery) showCode(j.recovery);
   } catch (err) {
@@ -459,6 +460,7 @@ async function submitAuth(e) {
 async function logout() {
   await sync();
   if (db.dirty) return toast("Liste non ancora salvate. Controlla la connessione e riprova.");
+  await linkDevice("/push-forget");
   try { await api(SERVER + "/logout", { method: "POST" }); } catch (e) {}
   replace({}); delete db.token; delete db.user; delete db.owner; delete db.rev; delete db.base; store(); renderAvatar();
   picked = null; renderRoulette(); goPage("home"); renderNews(); recs = []; renderRecs(); showAuth();
@@ -623,6 +625,7 @@ async function openShow(id) {
       </div>
       <div class="row"><button class="btn" data-act="watch">${db.watch[s.id] ? "✓ In Da guardare" : "+ Da guardare"}</button></div>
       <h3>Consiglia a un amico</h3>
+      <div class="chips" id="recFriends">${friendChips()}</div>
       <input id="recTo" placeholder="Nome utente del tuo amico" autocapitalize="none" autocorrect="off" maxlength="20">
       <input id="recMsg" placeholder="Due righe (facoltative)" maxlength="200">
       <div class="row"><button class="btn" data-act="recSend">Consiglia</button></div>
@@ -924,6 +927,14 @@ function fillEpisodes(sel) {
 /* ---------- Consigli tra amici ---------- */
 let recs = [];
 const post = (path, body) => api(SERVER + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+// collega (o scollega) le notifiche di questo dispositivo al mio account
+async function linkDevice(path = "/push-device") {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const sub = await reg?.pushManager?.getSubscription();
+    if (sub && db.token) await post(path, { endpoint: sub.endpoint });
+  } catch (e) {}
+}
 function renderRecs() {
   $("recs").innerHTML = recs.map(r => `<article class="rec">
     <div class="rec-top">
@@ -947,6 +958,19 @@ async function loadRecs() {
     if (db.user === user) { recs = j.recs; renderRecs(); }
   } catch (e) {}
 }
+// ultimi 3 amici a cui hai consigliato una serie, separati per account
+const friendsKey = () => "recFriends:" + db.user;
+function friends() {
+  try { return JSON.parse(localStorage.getItem(friendsKey())) || []; } catch (e) { return []; }
+}
+function friendChips() {
+  return friends().map(f => `<button data-act="recPick" data-v="${esc(f)}">${esc(f)}</button>`).join("");
+}
+function rememberFriend(name) {
+  const list = [name, ...friends().filter(f => f.toLowerCase() !== name.toLowerCase())].slice(0, 3);
+  try { localStorage.setItem(friendsKey(), JSON.stringify(list)); } catch (e) {}
+  if ($("recFriends")) $("recFriends").innerHTML = friendChips();
+}
 async function sendRec() {
   const to = $("recTo").value.trim();
   if (!to) return toast("Scrivi il nome utente del tuo amico.");
@@ -954,7 +978,7 @@ async function sendRec() {
     const r = await post("/recommend", { to, msg: $("recMsg").value, show: current.id, title: current.name, poster: current.poster_path });
     const j = await r.json();
     if (!r.ok) return toast(j.error);
-    $("recTo").value = $("recMsg").value = ""; toast("Consiglio inviato!");
+    rememberFriend(to); $("recTo").value = $("recMsg").value = ""; toast("Consiglio inviato!");
   } catch (e) { toast("Server non raggiungibile."); }
 }
 async function dropRec(id, add) {
@@ -1346,6 +1370,7 @@ async function pushOn() {
     saveNotifyState();
     const j = await postPush("/subscribe", sub.endpoint);
     if (!j.ok) { await sub.unsubscribe(); throw new Error(); }
+    await linkDevice();
     toast("Notifiche attivate! Ne arriva subito una di prova.");
   } catch (e) { toast("Non riesco ad attivare le notifiche."); }
   preparePush();
@@ -1353,6 +1378,7 @@ async function pushOn() {
 async function pushOff() {
   try {
     const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+    await linkDevice("/push-forget");
     if (sub) { await postPush("/unsubscribe", sub.endpoint).catch(() => {}); await sub.unsubscribe(); }
     toast("Notifiche disattivate.");
   } catch (e) { toast("Non riesco a disattivarle."); }
@@ -1405,6 +1431,7 @@ document.addEventListener("click", e => {
   if (act === "importOld") importOld();
   if (act === "logout") logout();
   if (act === "newCode") newRecovery();
+  if (act === "recPick") $("recTo").value = v;
   if (act === "recSend") sendRec();
   if (act === "recAdd") dropRec(+n, true);
   if (act === "recDrop") dropRec(+n, false);
@@ -1449,7 +1476,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) load
 document.addEventListener("visibilitychange", () => sync().then(() => { if (!document.hidden && Date.now() - newsAt > 3600000) checkNews(); }));
 window.addEventListener("online", () => sync());
 purge(); renderSegments(); renderMoods(); renderRoulette(); renderAvatar();
-if (db.token) { sync().then(checkNews); loadRecs(); } else showAuth();
+if (db.token) { sync().then(checkNews); loadRecs(); linkDevice(); } else showAuth();
 </script>
 </body>
 </html>

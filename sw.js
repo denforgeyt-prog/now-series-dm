@@ -1,8 +1,25 @@
 // Mostra le notifiche di Now Series TV
+const SERVER = "https://ancient-snow-fe52.denforgeyt.workers.dev";
+
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 
+// C'è un consiglio di un amico in attesa per questo telefono?
+async function consiglio() {
+  try {
+    const sub = await self.registration.pushManager.getSubscription();
+    const r = await fetch(SERVER + "/push-info", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint: sub.endpoint }) });
+    const j = await r.json();
+    return j.sender ? j : null;
+  } catch (err) { return null; }
+}
+
 self.addEventListener("push", e => e.waitUntil((async () => {
+  const c = await consiglio();
+  if (c) return self.registration.showNotification("🍿 " + c.sender + " ti ha consigliato una serie",
+    { body: c.title + ": vai subito a scoprirla!", icon: "icon-192.png" });
+
   let serie = [];
   try {
     const r = await (await caches.open("ns-notifiche")).match("stato");
