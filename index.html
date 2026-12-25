@@ -190,10 +190,10 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 .go:active{transform:scale(.9)}
 .cine::before{content:"";position:absolute;top:0;left:0;right:0;height:120px;background:linear-gradient(#000a,transparent);z-index:1;pointer-events:none}
 #avatar{overflow:hidden;font-weight:700;padding:0}
-#avatar img{width:100%;height:100%;object-fit:cover;display:block}
+#avatar img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
 .avatars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px}
 .avatars button{min-width:0;text-align:center}
-.avatars img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:50%;display:block;border:3px solid transparent}
+.avatars img{width:100%;aspect-ratio:1;object-fit:cover;object-position:top;border-radius:50%;display:block;border:3px solid transparent}
 .avatars .on img{border-color:var(--accent)}
 .avatars small{display:block;font-size:10px;color:var(--muted);margin-top:4px;line-height:1.2}
 </style>
@@ -984,33 +984,76 @@ async function group() {
 /* ---------- Avatar ---------- */
 const AVATARS = ["Breaking Bad", "Stranger Things", "Squid Game", "La casa di carta", "Better Call Saul",
   "The Mandalorian", "The Simpsons", "Family Guy", "The Walking Dead", "Loki", "Grey's Anatomy", "The Bear"];
-let avatarChoices = [];
+let avatarShows = [], avatarPics = [];
 // l'avatar fa parte del profilo: si salva sul server insieme alle liste
 const myAvatar = () => db.profile?.avatar;
+const avatarSrc = p => esc(p.startsWith("data:image/") || p.startsWith("https://static.tvmaze.com/") ? p : img(p, "w300"));
 function renderAvatar() {
   const a = db.token && myAvatar();
-  $("avatar").innerHTML = a?.poster ? `<img src="${img(a.poster, "w185")}" alt="">` : "DM";
+  $("avatar").innerHTML = a?.poster ? `<img src="${avatarSrc(a.poster)}" alt="">` : "DM";
+}
+const avatarTools = `<p class="muted">Oppure carica una tua immagine del personaggio:</p><input type="file" id="avatarFile" accept="image/*">
+  <div class="row"><button class="btn" data-act="pickAvatar" data-v="-1">Togli avatar</button></div>`;
+function showAvatarBox(html) {
+  $("avatarBox").innerHTML = html + avatarTools;
+  $("avatarFile").addEventListener("change", e => e.target.files[0] && uploadAvatar(e.target.files[0]));
 }
 async function renderAvatarChoices() {
   const token = openToken;
   const found = await Promise.all(AVATARS.map(async name => {
     try {
       const x = (await tmdb("/search/tv", { query: name })).results.find(r => r.poster_path);
-      return x && { name: x.name, poster: x.poster_path };
+      return x && { query: name, name: x.name, poster: x.poster_path };
     } catch (e) { return null; }
   }));
   if (token !== openToken || !$("avatarBox")) return;
-  avatarChoices = found.filter(Boolean);
-  if (!avatarChoices.length) { $("avatarBox").innerHTML = '<p class="muted">Avatar non disponibili, controlla la connessione.</p>'; return; }
-  const mine = myAvatar()?.poster;
-  $("avatarBox").innerHTML = `<div class="avatars">${avatarChoices.map((a, i) =>
-    `<button data-act="pickAvatar" data-v="${i}" class="${a.poster === mine ? "on" : ""}"><img src="${img(a.poster, "w185")}" alt=""><small>${esc(a.name)}</small></button>`).join("")}</div>
-    <div class="row"><button class="btn" data-act="pickAvatar" data-v="-1">Togli avatar</button></div>`;
+  avatarShows = found.filter(Boolean);
+  showAvatarBox(`<p class="muted">Tocca una serie, poi scegli il personaggio.</p><div class="avatars">${avatarShows.map((a, i) =>
+    `<button data-act="avatarShow" data-v="${i}"><img src="${img(a.poster, "w185")}" alt=""><small>${esc(a.name)}</small></button>`).join("")}</div>`);
+}
+// le immagini dei personaggi arrivano da TVmaze (gratis, senza chiavi)
+const TVMAZE_NAMES = { "La casa di carta": "Money Heist" };
+async function tvmaze(path) {
+  const r = await fetch("https://api.tvmaze.com" + path);
+  if (!r.ok) throw new Error();
+  return r.json();
+}
+async function renderAvatarPics(i) {
+  const token = openToken, show = avatarShows[i];
+  $("avatarBox").innerHTML = '<p class="muted">Un attimo…</p>';
+  let people = [];
+  try {
+    const x = await tvmaze("/singlesearch/shows?q=" + encodeURIComponent(TVMAZE_NAMES[show.query] || show.query));
+    const seen = new Set();
+    people = (await tvmaze("/shows/" + x.id + "/cast")).map(c => c.character)
+      .filter(c => c.image?.medium && !seen.has(c.id) && seen.add(c.id))
+      .map(c => ({ name: c.name, pic: c.image.medium.replace("http://", "https://") }));
+  } catch (e) {}
+  if (token !== openToken || !$("avatarBox")) return;
+  avatarPics = people.map(c => c.pic);
+  showAvatarBox(`<div class="row"><button class="btn" data-act="avatarBack">‹ Tutte le serie</button></div>
+    ${people.length ? `<div class="avatars">${people.map((c, n) =>
+      `<button data-act="pickAvatar" data-v="${n}" class="${c.pic === myAvatar()?.poster ? "on" : ""}"><img src="${esc(c.pic)}" alt="" loading="lazy"><small>${esc(c.name)}</small></button>`).join("")}</div>
+    <p class="muted">Immagini da <a href="https://www.tvmaze.com" target="_blank" rel="noopener" style="color:inherit">TVmaze</a> (CC BY-SA).</p>`
+    : '<p class="muted">Nessun personaggio disponibile, riprova.</p>'}`);
+}
+function setAvatar(poster) {
+  db.profile = { ...db.profile, avatar: { poster, at: Date.now() } };
+  save(); renderAvatar();
 }
 function pickAvatar(i) {
-  db.profile = { ...db.profile, avatar: { ...(avatarChoices[i] || { poster: null }), at: Date.now() } };
-  save(); renderAvatar();
-  document.querySelectorAll(".avatars button").forEach(b => b.classList.toggle("on", +b.dataset.v === i));
+  setAvatar(avatarPics[i] || null);
+  document.querySelectorAll("[data-act=pickAvatar]").forEach(b => b.classList.toggle("on", i >= 0 && +b.dataset.v === i));
+  toast(i < 0 ? "Avatar tolto." : "Avatar cambiato.");
+}
+// la foto caricata viene ritagliata al centro e rimpicciolita, così pesa poco
+async function uploadAvatar(file) {
+  try {
+    const pic = await createImageBitmap(file), side = Math.min(pic.width, pic.height);
+    const c = document.createElement("canvas"); c.width = c.height = 192;
+    c.getContext("2d").drawImage(pic, (pic.width - side) / 2, (pic.height - side) / 2, side, side, 0, 0, 192, 192);
+    setAvatar(c.toDataURL("image/jpeg", .85)); toast("Avatar cambiato.");
+  } catch (e) { toast("Immagine non valida."); }
 }
 
 async function backup() {
@@ -1243,6 +1286,8 @@ document.addEventListener("click", e => {
   if (act === "addSeen") { $("addSeen").value = ""; $("addHits").innerHTML = ""; const x = found[v]; askRating({ ...x, genres: (x.genre_ids || []).map(id => ({ id })) }); el.blur(); }
   if (act === "backup") backup();
   if (act === "pickAvatar") pickAvatar(+v);
+  if (act === "avatarShow") renderAvatarPics(+v);
+  if (act === "avatarBack") renderAvatarChoices();
   if (act === "game") startGame();
   if (act === "pushOn") pushOn();
   if (act === "pushOff") pushOff();
