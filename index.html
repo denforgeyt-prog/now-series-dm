@@ -236,6 +236,39 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 .rev-actions button{border-radius:20px;background:#2c2c2e;padding:8px 14px;font-size:13px;font-weight:600}
 .rev-actions button.on{color:#ff453a}
 .rev-card summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:600;padding:8px 0}
+#wrapped{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom));color:#fff;transition:background .4s;overflow:auto}
+#wrapped.show{display:flex}
+.wbars{display:flex;gap:4px}.wbars i{flex:1;height:3px;border-radius:2px;background:#ffffff40}.wbars i.on{background:#fff}
+.wbars i{overflow:hidden}.wbars i.now{background:#ffffff40}.wbars i.now::after{content:"";display:block;height:100%;background:#fff;transform-origin:left;animation:wfill 6s linear forwards}
+#wrapped.hold .wbars i.now::after{animation-play-state:paused}
+#wrapped{overflow-x:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#wrapped>:not(.wfx){position:relative;z-index:1}
+.wfx{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.wfx b{position:absolute;width:90vmin;height:90vmin;border-radius:50%;filter:blur(50px);opacity:.55;animation:wdrift 9s ease-in-out infinite alternate}
+.wfx b:nth-child(1){top:-25vmin;left:-35vmin}.wfx b:nth-child(2){bottom:-30vmin;right:-40vmin;animation-delay:-4s;animation-duration:11s}.wfx b:nth-child(3){top:35%;left:20%;width:55vmin;height:55vmin;animation-delay:-7s;animation-duration:7s}
+.wfx s{position:absolute;top:-20px;width:9px;height:15px;border-radius:2px;animation:wfall linear forwards}
+.wbody>p{animation:wrise .7s cubic-bezier(.2,.8,.2,1) both}
+.wbody>h2{animation:wpop .8s .15s cubic-bezier(.2,1.5,.4,1) both}
+.wbody>.wbig{animation:wpop 1s .2s cubic-bezier(.2,1.6,.4,1) both;font-size:130px;text-shadow:0 8px 40px #0008}
+.wbody>:nth-child(3){animation-delay:.35s}.wbody>:nth-child(4){animation-delay:.5s}.wbody>:nth-child(5){animation-delay:.65s}.wbody>:nth-child(n+6){animation-delay:.8s}
+.wbody>.poster{animation:wflip 1.1s .4s cubic-bezier(.2,.9,.3,1.2) both;box-shadow:0 30px 70px #000a}
+.wlist li{animation:wslide .6s cubic-bezier(.2,1.2,.3,1) both}
+.wlist li:nth-child(1){animation-delay:1.1s}.wlist li:nth-child(2){animation-delay:.9s}.wlist li:nth-child(3){animation-delay:.7s}.wlist li:nth-child(4){animation-delay:.5s}.wlist li:nth-child(5){animation-delay:.3s}
+@keyframes wfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes wdrift{from{transform:translate(0,0) scale(.85)}to{transform:translate(22vmin,16vmin) scale(1.25)}}
+@keyframes wrise{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}
+@keyframes wpop{from{opacity:0;transform:scale(.4) rotate(-6deg)}to{opacity:1;transform:none}}
+@keyframes wflip{from{opacity:0;transform:perspective(800px) rotateY(100deg) scale(.7)}to{opacity:1;transform:none}}
+@keyframes wslide{from{opacity:0;transform:translateX(80px)}to{opacity:1;transform:none}}
+@keyframes wfall{to{transform:translate(30px,105vh) rotate(760deg)}}
+@media(prefers-reduced-motion:reduce){#wrapped .wbody *,.wfx b{animation:none!important}.wfx s{display:none}}
+.wclose{align-self:flex-end;margin-top:12px;font-weight:700}
+.wbody{flex:1;width:100%;max-width:420px;margin:auto;display:flex;flex-direction:column;justify-content:center;text-align:center}
+.wbody>*{animation:up .5s ease both}
+.wbody h2{font-size:34px;letter-spacing:-1px}.wbig{font-size:92px;font-weight:800;letter-spacing:-4px;line-height:1}
+.wlist{text-align:left;padding:0;list-style:none}.wlist li{display:flex;gap:12px;align-items:center;margin:9px 0;font-weight:700}
+.wlist img{width:48px;aspect-ratio:2/3;object-fit:cover;border-radius:8px}
+.wnav{width:100%;max-width:420px;margin:auto}
 </style>
 </head>
 <body>
@@ -249,6 +282,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
     <div class="chips" id="platBar"></div><div class="chips" id="typeBar"></div>
     <div id="roulette"></div>
     <div class="row"><button class="btn" id="gameBtn" data-act="game">🏆 Qual è la tua serie preferita?</button></div>
+    <div class="row"><button class="btn" data-act="wrapped">✨ Il tuo Wrapped</button></div>
     <h3>Che serata è?</h3>
     <div class="chips" id="moods"></div>
     <div id="shelves"></div>
@@ -330,6 +364,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
   <div class="switch"><button type="button" id="aForgot">Password dimenticata?</button></div>
   <p class="hint">Conserva il codice di recupero: serve se dimentichi la password.</p>
 </form></div>
+<div id="wrapped" role="dialog" aria-label="Il tuo Wrapped"></div>
 <div id="toast"></div>
 
 <script>
@@ -838,7 +873,7 @@ function discard(show) {
   refreshPage();
 }
 function markWatched(show) {
-  db.seen[show.id] = { ...slim(show), rating: 0, ...db.seen[show.id] };
+  db.seen[show.id] = { ...slim(show), rating: 0, ...(db.seen[show.id] || { seenAt: Date.now() }) };
   delete db.watch[show.id]; delete db.progress[show.id];
   delete db.blocked[show.id]; delete db.trash[show.id];
   save(); toast((show.id < 0 ? "Segnato come visto." : "Segnata come vista.") + " Aprila per scrivere una recensione.");
@@ -1386,6 +1421,96 @@ function endGame() {
   $("sheet").scrollTop = 0;
 }
 
+/* ---------- Wrapped ---------- */
+let wrap = null;
+const WBLOBS = [["#ff2e93", "#7b2ff7", "#00c2ff"], ["#ff7a18", "#ff2e63", "#ffd200"], ["#00e0a4", "#0077ff", "#b6ff3b"], ["#ffd200", "#ff5e00", "#ff2e93"], ["#00c2ff", "#6a3dff", "#00ffc6"], ["#d946ef", "#4f46e5", "#fb7185"], ["#22d3ee", "#f43f5e", "#a3e635"]];
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function countUp(el) {
+  const end = el.textContent, num = +end.replace(",", "."), dec = end.includes(",") ? 1 : 0, start = performance.now();
+  if (calm() || !isFinite(num)) return;
+  const step = now => {
+    const t = Math.min(1, Math.max(0, (now - start) / 1400));
+    el.textContent = (num * (1 - (1 - t) ** 3)).toFixed(dec).replace(".", ",");
+    if (t < 1 && el.isConnected) requestAnimationFrame(step); else el.textContent = end;
+  };
+  requestAnimationFrame(step);
+}
+const WCOLORS = ["#4b1d8f", "#8f1d4b", "#0b5d57", "#9a4a0c", "#173f8a", "#5b2a6e", "#111114"];
+const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+const wList = a => `<ol class="wlist">${a.map(([x, note], i) => `<li><span>${i + 1}</span><img src="${img(x.poster, "w185")}" alt=""><div>${esc(x.name)}<br><small>${esc(note)}</small></div></li>`).join("")}</ol>`;
+function wrappedSlides() {
+  const all = Object.values(db.seen), tv = all.filter(x => x.id > 0).length, films = all.length - tv;
+  const rated = all.filter(x => x.rev).sort((a, b) => b.rev - a.rev || a.name.localeCompare(b.name));
+  const year = new Date().getFullYear();
+  const thisYear = all.filter(x => x.seenAt && new Date(x.seenAt).getFullYear() === year).length;
+  const count = {};
+  all.forEach(x => new Set((x.genres || []).map(g => FILM_GENRE[g] || g)).forEach(g => count[g] = (count[g] || 0) + 1));
+  const genres = GENRES.filter(([g]) => count[g]).sort((a, b) => count[b[0]] - count[a[0]]);
+  const slides = [`<p>Now Series TV DM</p><h2>${esc(db.user || "Ciao")}, ecco il tuo Wrapped finora</h2>`,
+    `<p>Hai visto</p><div class="wbig">${all.length}</div><h2>${all.length === 1 ? "titolo" : "titoli"}</h2><p>${plural(tv, "serie", "serie")} · ${plural(films, "film", "film")}</p>${thisYear ? `<p>Segnati nel ${year}: ${thisYear}</p>` : ""}`];
+  if (genres.length) slides.push(`<p>Il tuo genere è</p><h2>${genres[0][1]}</h2>${genres.slice(0, 3).map(([g, l]) => `<p>${l}: ${plural(count[g], "titolo", "titoli")}</p>`).join("")}`);
+  if (rated.length) {
+    const avg = (rated.reduce((t, x) => t + x.rev, 0) / rated.length).toFixed(1).replace(".", ",");
+    slides.push(`<p>Il tuo voto medio</p><div class="wbig">${avg}</div><p>su ${plural(rated.length, "recensione", "recensioni")}</p>`);
+    slides.push(`<h2>La tua top ${Math.min(5, rated.length)}</h2>` + wList(rated.slice(0, 5).map(x => [x, stars(x.rev)])));
+  }
+  const p = PROFILES[genres.find(([g]) => PROFILES[g])?.[0]];
+  if (p) slides.push(`<p>Il tuo profilo da spettatore</p><h2>${p[0]}</h2><p>${p[1]}</p>`);
+  const summary = `Il mio Wrapped su Now Series TV DM: ${plural(all.length, "titolo visto", "titoli visti")}` +
+    (genres.length ? `, genere preferito ${genres[0][1]}` : "") + (rated.length ? `, al primo posto ${rated[0].name}` : "") + ".";
+  slides.push(`<h2>E questo è tutto, per ora</h2><p>${esc(summary)}</p>${rated.length ? "" : "<p>Scrivi qualche recensione per avere voto medio e top 5.</p>"}<button class="btn primary" data-act="wShare">Condividi con gli amici</button>`);
+  return { slides, rated, summary, i: 0 };
+}
+function openWrapped() {
+  if (!Object.keys(db.seen).length) return toast("Segna almeno un titolo come visto per avere il Wrapped.");
+  const w = wrap = wrappedSlides();
+  renderWrapped(); $("wrapped").classList.add("show");
+  wrappedHot(w);
+}
+// la serie che hai amato più del pubblico: serve il voto TMDB, lo chiedo dopo aver aperto
+async function wrappedHot(w) {
+  const found = (await Promise.all(w.rated.slice(0, 20).map(async x => {
+    try {
+      const d = await tmdb((x.id < 0 ? "/movie/" : "/tv/") + Math.abs(x.id));
+      return d.vote_average ? { x, pub: d.vote_average / 2, gap: x.rev - d.vote_average / 2 } : null;
+    } catch (e) { return null; }
+  }))).filter(Boolean).sort((a, b) => b.gap - a.gap)[0];
+  if (wrap !== w || !found || found.gap < .5) return;
+  const at = w.slides.length - 1;
+  w.slides.splice(at, 0, `<p>Tu contro tutti</p><h2>${esc(found.x.name)}</h2><img class="poster" style="max-width:190px;margin:auto" src="${img(found.x.poster)}" alt=""><p>Tu: ${found.x.rev} su 5 · Pubblico TMDB: ${found.pub.toFixed(1).replace(".", ",")} su 5</p>`);
+  if (w.i >= at) w.i++;
+  if (w.i === at + 1) return renderWrapped();
+  $("wrapped").querySelector(".wbars").insertAdjacentHTML("beforeend", "<i></i>");
+}
+function renderWrapped() {
+  const { slides, i } = wrap, last = i === slides.length - 1, box = $("wrapped");
+  const colors = WBLOBS[i % WBLOBS.length];
+  box.style.background = WCOLORS[i % WCOLORS.length];
+  const confetti = last ? Array.from({ length: 70 }, (_, n) => `<s style="left:${Math.random() * 100}%;background:${colors[n % 3]};animation-duration:${2.5 + Math.random() * 2.5}s;animation-delay:${Math.random() * 1.5}s"></s>`).join("") : "";
+  box.innerHTML = `<div class="wfx">${colors.map(c => `<b style="background:${c}"></b>`).join("")}${confetti}</div>
+    <div class="wbars">${slides.map((_, n) => `<i class="${n < i || (n === i && (last || calm())) ? "on" : n === i ? "now" : ""}"></i>`).join("")}</div>
+    <button class="wclose" data-act="wClose">Chiudi ✕</button><div class="wbody">${slides[i]}</div>
+    <div class="row wnav">${i ? '<button class="btn" data-act="wPrev">Indietro</button>' : ""}${last ? "" : '<button class="btn primary" data-act="wNext">Avanti</button>'}</div>`;
+  box.querySelectorAll(".wbig").forEach(countUp);
+}
+// stile storie: finita la barra passa avanti, tenendo premuto si ferma, un tocco cambia schermata
+$("wrapped").addEventListener("animationend", e => { if (wrap && e.animationName === "wfill") { wrap.i++; renderWrapped(); } });
+let wDown = 0;
+$("wrapped").addEventListener("pointerdown", () => { wDown = Date.now(); $("wrapped").classList.add("hold"); });
+["pointerup", "pointercancel", "pointerleave"].forEach(t => $("wrapped").addEventListener(t, () => $("wrapped").classList.remove("hold")));
+$("wrapped").addEventListener("click", e => {
+  if (!wrap || e.target.closest("button") || Date.now() - wDown > 350) return;
+  const next = wrap.i + (e.clientX < innerWidth / 3 ? -1 : 1);
+  if (next >= 0 && next < wrap.slides.length) { wrap.i = next; renderWrapped(); }
+});
+function closeWrapped() { wrap = null; $("wrapped").classList.remove("show"); $("wrapped").innerHTML = ""; }
+async function shareWrapped() {
+  try {
+    if (navigator.share) await navigator.share({ text: wrap.summary });
+    else { await navigator.clipboard.writeText(wrap.summary); toast("Testo copiato."); }
+  } catch (e) {}
+}
+
 /* ---------- Avviso nuovi episodi ---------- */
 const SEEN_EPS = "nowSeriesTVDM.episodi";
 let fresh = [], newsAt = 0;
@@ -1557,6 +1682,11 @@ document.addEventListener("click", e => {
   if (act === "avatarShow") renderAvatarPics(+v);
   if (act === "avatarBack") renderAvatarChoices();
   if (act === "game") startGame();
+  if (act === "wrapped") openWrapped();
+  if (act === "wNext") { wrap.i++; renderWrapped(); }
+  if (act === "wPrev") { wrap.i--; renderWrapped(); }
+  if (act === "wClose") closeWrapped();
+  if (act === "wShare") shareWrapped();
   if (act === "pushOn") pushOn();
   if (act === "pushOff") pushOff();
   if (act === "duel") chooseDuel(+v);
