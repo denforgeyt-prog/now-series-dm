@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -301,7 +301,12 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 .whero{margin-bottom:14px}
 @keyframes wgoo{0%{transform:translate(-6%,4%) rotate(-12deg) scale(.85)}50%{border-radius:40% 60% 35% 65%/60% 40% 60% 40%}100%{transform:translate(20%,-10%) rotate(28deg) scale(1.22)}}
 @media(prefers-reduced-motion:reduce){.wgoo i{animation:none!important}}
+/* niente zoom con le dita o col doppio tocco */
+html,body{touch-action:pan-x pan-y}
 </style>
+<script>
+["gesturestart","gesturechange","gestureend"].forEach(e=>document.addEventListener(e,ev=>ev.preventDefault(),{passive:false}));
+</script>
 </head>
 <body>
 <header>
