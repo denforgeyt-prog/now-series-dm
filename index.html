@@ -355,7 +355,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
     <div class="sub" id="trash"><p class="muted">Hai 24 ore per recuperare i titoli scartati.</p><div id="trashList"></div></div>
   </section>
   <footer>
-    Now Series TV DM · versione 14<br><b>CEO: Denis Maggiora</b><br>
+    Now Series TV DM · versione 15<br><b>CEO: Denis Maggiora</b><br>
     Dati e immagini: TMDB. Disponibilità streaming: JustWatch. Voti: IMDb e Rotten Tomatoes tramite OMDb.<br>
     Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.
   </footer>
@@ -1504,16 +1504,18 @@ function countUp(el) {
 const WCOLORS = ["#4b1d8f", "#8f1d4b", "#0b5d57", "#9a4a0c", "#173f8a", "#5b2a6e", "#111114"];
 const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
 const wList = a => `<ol class="wlist">${a.map(([x, note], i) => `<li><span>${i + 1}</span><img src="${img(x.poster, "w185")}" alt=""><div>${esc(x.name)}<br><small>${esc(note)}</small></div></li>`).join("")}</ol>`;
+// segue la scelta in Home: Serie TV, Film o Entrambi
+const ofType = o => Object.values(o || {}).filter(x => myType() === "both" || (x.id < 0) === (myType() === "movie"));
 function wrappedSlides() {
-  const all = Object.values(db.seen), tv = all.filter(x => x.id > 0).length, films = all.length - tv;
+  const film = myType() === "movie", all = ofType(db.seen), tv = all.filter(x => x.id > 0).length, films = all.length - tv;
   const rated = all.filter(x => x.rev).sort((a, b) => b.rev - a.rev || a.name.localeCompare(b.name));
   const year = new Date().getFullYear();
   const thisYear = all.filter(x => x.seenAt && new Date(x.seenAt).getFullYear() === year).length;
   const count = {};
   all.forEach(x => new Set((x.genres || []).map(g => FILM_GENRE[g] || g)).forEach(g => count[g] = (count[g] || 0) + 1));
   const genres = GENRES.filter(([g]) => count[g]).sort((a, b) => count[b[0]] - count[a[0]]);
-  const slides = [`<div class="whero">${wLogo()}</div><p>Now Series TV DM · versione 14</p><h2>${esc(db.user || "Ciao")}, ecco il tuo Wrapped finora</h2>`,
-    `<p>Hai visto</p><div class="wbig">${all.length}</div><h2>${all.length === 1 ? "titolo" : "titoli"}</h2><p>${plural(tv, "serie", "serie")} · ${plural(films, "film", "film")}</p>${thisYear ? `<p>Segnati nel ${year}: ${thisYear}</p>` : ""}`];
+  const slides = [`<div class="whero">${wLogo()}</div><p>Now Series TV DM · versione 15</p><h2>${esc(db.user || "Ciao")}, ecco il tuo Wrapped ${film ? "dei film" : myType() === "tv" ? "delle serie" : "finora"}</h2>`,
+    `<p>Hai visto</p><div class="wbig">${all.length}</div><h2>${film ? "film" : myType() === "tv" ? "serie" : all.length === 1 ? "titolo" : "titoli"}</h2>${myType() === "both" ? `<p>${plural(tv, "serie", "serie")} · ${plural(films, "film", "film")}</p>` : ""}${thisYear ? `<p>Segnati nel ${year}: ${thisYear}</p>` : ""}`];
   if (genres.length) slides.push(`<p>Il tuo genere è</p><h2>${genres[0][1]}</h2>${genres.slice(0, 3).map(([g, l]) => `<p>${l}: ${plural(count[g], "titolo", "titoli")}</p>`).join("")}`);
   if (rated.length) {
     const avg = (rated.reduce((t, x) => t + x.rev, 0) / rated.length).toFixed(1).replace(".", ",");
@@ -1523,17 +1525,17 @@ function wrappedSlides() {
   if (all.length >= 3) slides.push(`<h2>La tua collezione</h2><div class="wwall">${all.slice(-9).reverse().map((x, n) => `<img src="${img(x.poster, "w185")}" alt="" style="animation-delay:${n * .12}s,${1 + n * .2}s">`).join("")}</div>`);
   const dated = all.filter(x => +x.year).sort((a, b) => a.year - b.year);
   if (dated.length > 1) slides.push(`<p>Viaggi nel tempo dal</p><div class="wbig" data-still>${dated[0].year}</div><p>con ${esc(dated[0].name)}</p><p>fino al ${dated.at(-1).year} con ${esc(dated.at(-1).name)}</p>`);
-  const todo = Object.keys(db.watch).length, doing = Object.keys(db.progress).length;
-  if (todo || doing) slides.push(`<p>E non è finita</p><div class="wbig">${todo + doing}</div><h2>ti aspettano</h2><p>${todo} da guardare · ${doing} in corso</p>`);
+  const todo = ofType(db.watch).length, doing = ofType(db.progress).length;
+  if (todo || doing) slides.push(`<p>E non è finita</p><div class="wbig">${todo + doing}</div><h2>ti aspettano</h2><p>${todo} da guardare${film ? "" : ` · ${doing} in corso`}</p>`);
   const p = PROFILES[genres.find(([g]) => PROFILES[g])?.[0]];
   if (p) slides.push(`<p>Il tuo profilo da spettatore</p><h2>${p[0]}</h2><p>${p[1]}</p>`);
-  const summary = `Il mio Wrapped su Now Series TV DM: ${plural(all.length, "titolo visto", "titoli visti")}` +
+  const summary = `Il mio Wrapped su Now Series TV DM: ${film ? plural(all.length, "film visto", "film visti") : myType() === "tv" ? plural(all.length, "serie vista", "serie viste") : plural(all.length, "titolo visto", "titoli visti")}` +
     (genres.length ? `, genere preferito ${genres[0][1]}` : "") + (rated.length ? `, al primo posto ${rated[0].name}` : "") + ".";
   slides.push(`<h2>E questo è tutto, per ora</h2><p>${esc(summary)}</p>${rated.length ? "" : "<p>Scrivi qualche recensione per avere voto medio e top 5.</p>"}<button class="btn primary" data-act="wShare">Condividi con gli amici</button>`);
   return { slides, rated, all, summary, i: 0, song: null };
 }
 function openWrapped() {
-  if (!Object.keys(db.seen).length) return toast("Segna almeno un titolo come visto per avere il Wrapped.");
+  if (!ofType(db.seen).length) return toast(myType() === "movie" ? "Segna almeno un film come visto per avere il Wrapped dei film." : "Segna almeno una serie come vista per avere il Wrapped.");
   const w = wrap = wrappedSlides();
   renderWrapped(); $("wrapped").classList.add("show");
   unlockAudio();
