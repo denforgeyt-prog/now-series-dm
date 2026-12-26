@@ -1527,9 +1527,9 @@ function itunes(term) {
   return new Promise(done => {
     const name = "itunes" + Date.now() + Math.floor(Math.random() * 1000), tag = document.createElement("script");
     const end = list => { clearTimeout(timer); window[name] = () => {}; tag.remove(); done(list); };
-    const timer = setTimeout(() => end([]), 7000);
+    const timer = setTimeout(() => end(null), 7000);
     window[name] = j => end(j.results || []);
-    tag.onerror = () => end([]);
+    tag.onerror = () => end(null);
     tag.src = "https://itunes.apple.com/search?media=music&entity=song&limit=25&country=IT&callback=" + name + "&term=" + encodeURIComponent(term);
     document.head.appendChild(tag);
   });
@@ -1537,28 +1537,46 @@ function itunes(term) {
 const plain = t => String(t || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
 async function wrappedMusic(w) {
   const top = w.rated[0] || w.all[0];
-  let title = top.name;
+  w.show = top.name; w.song = null; w.music = "search"; paintSound();
+  // il titolo italiano, quello inglese e l'originale: gli album non usano sempre lo stesso
+  const titles = [top.name];
   try {
     const d = await tmdb((top.id < 0 ? "/movie/" : "/tv/") + Math.abs(top.id), { language: "en-US" });
-    title = d.name || d.title || title;
+    titles.unshift(d.name || d.title, d.original_name || d.original_title);
   } catch (e) {}
-  const songs = await itunes(title + " soundtrack");
-  // solo album che iniziano col titolo e sono colonne sonore, per non mettere una canzone a caso
-  const song = songs.find(x => x.previewUrl && (plain(x.collectionName) + " ").startsWith(plain(title) + " ") && /soundtrack|series|music from|score|colonna/i.test(x.collectionName));
-  if (wrap !== w || !song) return;
-  w.song = { ...song, show: top.name };
+  let song, answered = false;
+  for (const title of new Set(titles.filter(t => plain(t)))) {
+    const songs = await itunes(title + " soundtrack");
+    if (wrap !== w) return;
+    if (!songs) continue;
+    answered = true;
+    const t = plain(title);
+    // solo colonne sonore col titolo nel nome dell'album, per non mettere un brano a caso
+    song = songs.find(x => {
+      const album = " " + plain(x.collectionName) + " ";
+      return x.previewUrl && (t.length < 6 ? album.startsWith(" " + t + " ") : album.includes(" " + t + " ")) && /soundtrack|series|music from|motion picture|score|colonna/i.test(x.collectionName);
+    });
+    if (song) break;
+  }
+  if (!song) { w.music = answered ? "none" : "error"; return paintSound(); }
+  w.song = song; w.music = "ok";
   player.src = song.previewUrl;
   player.play().catch(() => {}).finally(() => { if (wrap === w) paintSound(); });
   paintSound();
 }
+// la riga in basso dice sempre a che punto è la musica
 function paintSound() {
-  const song = wrap?.song, button = $("wrapped").querySelector(".wsound"), line = $("wrapped").querySelector(".wsong");
-  if (!song || !button) return;
-  button.hidden = false;
-  button.textContent = player.paused ? "🔈 Attiva musica" : "🔊 Musica";
-  line.innerHTML = `♪ ${esc(song.trackName)} · da ${esc(song.show)} · anteprima di <a href="${esc(song.trackViewUrl)}" target="_blank" rel="noopener">Apple Music</a>`;
+  const button = $("wrapped").querySelector(".wsound"), line = $("wrapped").querySelector(".wsong");
+  if (!wrap?.music || !button) return;
+  const { music, song, show } = wrap;
+  button.hidden = music === "search" || music === "none";
+  button.textContent = music === "error" ? "↻ Riprova musica" : player.paused ? "🔈 Attiva musica" : "🔊 Musica";
+  line.innerHTML = music === "ok" ? `♪ ${esc(song.trackName)} · da ${esc(show)} · anteprima di <a href="${esc(song.trackViewUrl)}" target="_blank" rel="noopener">Apple Music</a>`
+    : music === "search" ? `♪ Cerco la colonna sonora di ${esc(show)}…`
+    : music === "none" ? `Nessuna colonna sonora trovata per ${esc(show)}.`
+    : "La ricerca della musica di Apple non risponde.";
 }
-function toggleSound() { if (player.paused) player.play().then(paintSound).catch(() => {}); else { player.pause(); paintSound(); } }
+function toggleSound() { if (wrap.music === "error") { unlockAudio(); wrappedMusic(wrap); } else if (player.paused) player.play().then(paintSound).catch(() => {}); else { player.pause(); paintSound(); } }
 document.addEventListener("visibilitychange", () => { if (document.hidden) player.pause(); });
 
 function renderWrapped() {
