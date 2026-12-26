@@ -207,12 +207,16 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 .rec .row .btn{flex:1;margin:0;padding:12px 8px}
 #recFriends:empty{display:none}
 /* ---------- selettori piattaforme e tipo in Home ---------- */
-#recs:empty+#platBar{margin-top:calc(env(safe-area-inset-top) + 70px)}
+#recs:empty+#filters>#platBar{margin-top:calc(env(safe-area-inset-top) + 70px)}
 #platBar,#typeBar{flex-wrap:wrap;justify-content:center;overflow:visible}
 #platBar,#typeBar{gap:6px}
 #platBar button,#typeBar button{padding:6px 10px;font-size:12px;background:#2c2c2e;color:#fff;border:1px solid #ffffff33}
 #platBar button.on,#typeBar button.on{background:#fff;color:#000;border-color:#fff}
 #typeBar{margin-bottom:6px}
+/* filtri che si chiudono scorrendo */
+#filters{display:flow-root;transform-origin:50% 0}
+#filterPill{position:fixed;z-index:11;left:14px;top:calc(12px + env(safe-area-inset-top));background:var(--glass);border:1px solid var(--line);color:#fff;border-radius:20px;padding:9px 14px;font-size:13px;font-weight:700;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);opacity:0;transform:translateY(-10px);pointer-events:none;visibility:hidden;transition:opacity .25s,transform .25s,visibility .25s}
+#filterPill.show{opacity:1;transform:none;pointer-events:auto;visibility:visible}
 #home .wall{height:min(60vh,600px)}
 #home .cine{height:min(64vh,620px)}
 /* ---------- recensioni ---------- */
@@ -304,10 +308,12 @@ button.play{width:100%;border:0;background:#fff;color:#000}
   <button class="icon" data-act="settings" id="avatar" aria-label="Il mio account">DM</button>
 </header>
 
+<button id="filterPill" type="button">Filtri ▾</button>
+
 <main>
   <section class="page active" id="home">
     <div id="recs"></div>
-    <div class="chips" id="platBar"></div><div class="chips" id="typeBar"></div>
+    <div id="filters"><div class="chips" id="platBar"></div><div class="chips" id="typeBar"></div></div>
     <div id="roulette"></div>
     <div class="row wduo"><button class="btn" id="gameBtn" data-act="game">🏆 Qual è la tua serie preferita?</button><button class="wbanner" data-act="wrapped" id="wBanner" aria-label="Apri il tuo Wrapped"></button></div>
     <h3>Che serata è?</h3>
@@ -1971,6 +1977,24 @@ document.addEventListener("visibilitychange", () => sync().then(() => { if (!doc
 window.addEventListener("online", () => sync());
 purge(); renderSegments(); renderMoods(); renderRoulette(); renderAvatar();
 if (db.token) { sync().then(checkNews); loadRecs(); linkDevice(); } else showAuth();
+
+// filtri in alto: si chiudono a tendina scorrendo, si riaprono tornando su
+(() => {
+  const box = document.getElementById("filters"), pill = document.getElementById("filterPill"), home = document.getElementById("home");
+  const update = () => {
+    const on = home.classList.contains("active");
+    const p = on ? Math.min(1, Math.max(0, window.scrollY / (box.offsetTop + box.offsetHeight || 1))) : 0;
+    box.style.transform = p ? `scaleY(${1 - p})` : "";
+    box.style.opacity = p ? 1 - p : "";
+    box.style.pointerEvents = p > .5 ? "none" : "";
+    pill.classList.toggle("show", p >= 1);
+  };
+  addEventListener("scroll", update, { passive: true });
+  addEventListener("resize", update);
+  new MutationObserver(update).observe(home, { attributes: true, attributeFilter: ["class"] });
+  pill.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+  update();
+})();
 </script>
 <!-- Guida all'installazione -->
 <style>
