@@ -344,7 +344,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
     <div class="sub" id="trash"><p class="muted">Hai 24 ore per recuperare i titoli scartati.</p><div id="trashList"></div></div>
   </section>
   <footer>
-    Now Series TV DM · versione 6<br><b>CEO: Denis Maggiora</b><br>
+    Now Series TV DM · versione 7<br><b>CEO: Denis Maggiora</b><br>
     Dati e immagini: TMDB. Disponibilità streaming: JustWatch. Voti: IMDb e Rotten Tomatoes tramite OMDb.<br>
     Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.
   </footer>
@@ -1462,7 +1462,7 @@ function wrappedSlides() {
   const count = {};
   all.forEach(x => new Set((x.genres || []).map(g => FILM_GENRE[g] || g)).forEach(g => count[g] = (count[g] || 0) + 1));
   const genres = GENRES.filter(([g]) => count[g]).sort((a, b) => count[b[0]] - count[a[0]]);
-  const slides = [`<p>Now Series TV DM · versione 6</p><h2>${esc(db.user || "Ciao")}, ecco il tuo Wrapped finora</h2>`,
+  const slides = [`<p>Now Series TV DM · versione 7</p><h2>${esc(db.user || "Ciao")}, ecco il tuo Wrapped finora</h2>`,
     `<p>Hai visto</p><div class="wbig">${all.length}</div><h2>${all.length === 1 ? "titolo" : "titoli"}</h2><p>${plural(tv, "serie", "serie")} · ${plural(films, "film", "film")}</p>${thisYear ? `<p>Segnati nel ${year}: ${thisYear}</p>` : ""}`];
   if (genres.length) slides.push(`<p>Il tuo genere è</p><h2>${genres[0][1]}</h2>${genres.slice(0, 3).map(([g, l]) => `<p>${l}: ${plural(count[g], "titolo", "titoli")}</p>`).join("")}`);
   if (rated.length) {
@@ -1538,9 +1538,9 @@ function jsonp(url) {
 // due fonti di anteprime ufficiali: se Apple non risponde si prova Deezer
 const SOURCES = [
   { name: "Apple Music", search: async term => (await jsonp("https://itunes.apple.com/search?media=music&entity=song&limit=25&country=IT&term=" + encodeURIComponent(term)))?.results
-      ?.map(x => ({ album: x.collectionName, track: x.trackName, preview: x.previewUrl, link: x.trackViewUrl })) },
+      ?.map(x => ({ album: x.collectionName, track: x.trackName, preview: x.previewUrl, link: x.trackViewUrl, artist: x.artistName })) },
   { name: "Deezer", search: async term => (await jsonp("https://api.deezer.com/search?output=jsonp&limit=50&q=" + encodeURIComponent(term)))?.data
-      ?.map(x => ({ album: x.album?.title, track: x.title, preview: x.preview, link: x.link })) }
+      ?.map(x => ({ album: x.album?.title, track: x.title, preview: x.preview, link: x.link, artist: x.artist?.name })) }
 ];
 const plain = t => String(t || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
 async function wrappedMusic(w) {
@@ -1552,7 +1552,10 @@ async function wrappedMusic(w) {
     const d = await tmdb((top.id < 0 ? "/movie/" : "/tv/") + Math.abs(top.id), { language: "en-US" });
     titles.unshift(d.name || d.title, d.original_name || d.original_title);
   } catch (e) {}
-  let song, answered = false;
+  const found = [], seenTracks = new Set();
+  let answered = false;
+  // niente cover, tributi, karaoke e simili
+  const fake = /tribute|cover|karaoke|inspired|lullab|ninna|8 bit|ringtone|suoneria|remix|piano version|performed by|made famous|workout|lofi|lo fi/;
   for (const source of SOURCES) {
     for (const title of new Set(titles.filter(t => plain(t)))) {
       const songs = await source.search(title + " soundtrack");
@@ -1560,15 +1563,20 @@ async function wrappedMusic(w) {
       if (!songs) break;
       answered = true;
       const t = plain(title);
-      // solo colonne sonore col titolo nel nome dell'album, per non mettere un brano a caso
-      song = songs.find(x => {
-        const album = " " + plain(x.album) + " ";
-        return x.preview && (t.length < 6 ? album.startsWith(" " + t + " ") : album.includes(" " + t + " ")) && /soundtrack|series|music from|motion picture|score|colonna/i.test(x.album);
+      songs.forEach(x => {
+        const album = plain(x.album);
+        // l'album deve iniziare col titolo, oppure essere "Music from <titolo>" e simili
+        const named = (album + " ").startsWith(t + " ") || new RegExp("(music from|soundtrack from|score from)( the)?( netflix| original)?( series| film)? " + t + "( |$)").test(album);
+        const key = plain(x.track);
+        if (!x.preview || !named || !/soundtrack|series|music from|motion picture|score|colonna/.test(album) || fake.test(album + " " + plain(x.track) + " " + plain(x.artist)) || seenTracks.has(key)) return;
+        seenTracks.add(key); found.push({ ...x, from: source.name });
       });
-      if (song) { song.from = source.name; break; }
+      if (found.length) break;
     }
-    if (song) break;
+    if (found.length) break;
   }
+  const song = found[0];
+  w.songs = found;
   if (!song) { w.music = answered ? "none" : "error"; return paintSound(); }
   w.song = song; w.music = "ok";
   player.src = song.preview;
@@ -1582,10 +1590,16 @@ function paintSound() {
   const { music, song, show } = wrap;
   button.hidden = music === "search" || music === "none";
   button.textContent = music === "error" ? "↻ Riprova musica" : player.paused ? "🔈 Attiva musica" : "🔊 Musica";
-  line.innerHTML = music === "ok" ? `♪ ${esc(song.track)} · da ${esc(show)} · anteprima di <a href="${esc(song.link)}" target="_blank" rel="noopener">${song.from}</a>`
+  line.innerHTML = music === "ok" ? `♪ ${esc(song.track)} · ${esc(song.artist || "")} · da ${esc(show)} · anteprima di <a href="${esc(song.link)}" target="_blank" rel="noopener">${song.from}</a>${wrap.songs.length > 1 ? ' <button class="wsound" data-act="wSkip">⏭ Cambia brano</button>' : ""}`
     : music === "search" ? `♪ Cerco la colonna sonora di ${esc(show)}…`
     : music === "none" ? `Nessuna colonna sonora trovata per ${esc(show)}.`
     : "Apple e Deezer non rispondono.";
+}
+function nextSong() {
+  wrap.song = wrap.songs[(wrap.songs.indexOf(wrap.song) + 1) % wrap.songs.length];
+  player.src = wrap.song.preview;
+  player.play().then(paintSound).catch(() => paintSound());
+  paintSound();
 }
 function toggleSound() { if (wrap.music === "error") { unlockAudio(); wrappedMusic(wrap); } else if (player.paused) player.play().then(paintSound).catch(() => {}); else { player.pause(); paintSound(); } }
 document.addEventListener("visibilitychange", () => { if (document.hidden) player.pause(); });
@@ -1799,6 +1813,7 @@ document.addEventListener("click", e => {
   if (act === "wClose") closeWrapped();
   if (act === "wShare") shareWrapped();
   if (act === "wSound") toggleSound();
+  if (act === "wSkip") nextSong();
   if (act === "pushOn") pushOn();
   if (act === "pushOff") pushOff();
   if (act === "duel") chooseDuel(+v);
