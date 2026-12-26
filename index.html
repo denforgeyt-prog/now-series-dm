@@ -344,7 +344,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
     <div class="sub" id="trash"><p class="muted">Hai 24 ore per recuperare i titoli scartati.</p><div id="trashList"></div></div>
   </section>
   <footer>
-    Now Series TV DM<br><b>CEO: Denis Maggiora</b><br>
+    Now Series TV DM · versione 6<br><b>CEO: Denis Maggiora</b><br>
     Dati e immagini: TMDB. Disponibilità streaming: JustWatch. Voti: IMDb e Rotten Tomatoes tramite OMDb.<br>
     Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.
   </footer>
@@ -1462,7 +1462,7 @@ function wrappedSlides() {
   const count = {};
   all.forEach(x => new Set((x.genres || []).map(g => FILM_GENRE[g] || g)).forEach(g => count[g] = (count[g] || 0) + 1));
   const genres = GENRES.filter(([g]) => count[g]).sort((a, b) => count[b[0]] - count[a[0]]);
-  const slides = [`<p>Now Series TV DM</p><h2>${esc(db.user || "Ciao")}, ecco il tuo Wrapped finora</h2>`,
+  const slides = [`<p>Now Series TV DM · versione 6</p><h2>${esc(db.user || "Ciao")}, ecco il tuo Wrapped finora</h2>`,
     `<p>Hai visto</p><div class="wbig">${all.length}</div><h2>${all.length === 1 ? "titolo" : "titoli"}</h2><p>${plural(tv, "serie", "serie")} · ${plural(films, "film", "film")}</p>${thisYear ? `<p>Segnati nel ${year}: ${thisYear}</p>` : ""}`];
   if (genres.length) slides.push(`<p>Il tuo genere è</p><h2>${genres[0][1]}</h2>${genres.slice(0, 3).map(([g, l]) => `<p>${l}: ${plural(count[g], "titolo", "titoli")}</p>`).join("")}`);
   if (rated.length) {
@@ -1523,17 +1523,25 @@ const player = new Audio(); player.loop = true;
 const SILENCE = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==";
 // su iPhone l'audio va avviato dentro il tocco, anche se la canzone arriva dopo
 function unlockAudio() { player.src = SILENCE; player.play().catch(() => {}); }
-function itunes(term) {
+// null = il servizio non ha risposto, [] = ha risposto senza risultati
+function jsonp(url) {
   return new Promise(done => {
-    const name = "itunes" + Date.now() + Math.floor(Math.random() * 1000), tag = document.createElement("script");
-    const end = list => { clearTimeout(timer); window[name] = () => {}; tag.remove(); done(list); };
-    const timer = setTimeout(() => end(null), 7000);
-    window[name] = j => end(j.results || []);
+    const name = "music" + Date.now() + Math.floor(Math.random() * 1000), tag = document.createElement("script");
+    const end = data => { clearTimeout(timer); window[name] = () => {}; tag.remove(); done(data); };
+    const timer = setTimeout(() => end(null), 6000);
+    window[name] = end;
     tag.onerror = () => end(null);
-    tag.src = "https://itunes.apple.com/search?media=music&entity=song&limit=25&country=IT&callback=" + name + "&term=" + encodeURIComponent(term);
+    tag.src = url + "&callback=" + name;
     document.head.appendChild(tag);
   });
 }
+// due fonti di anteprime ufficiali: se Apple non risponde si prova Deezer
+const SOURCES = [
+  { name: "Apple Music", search: async term => (await jsonp("https://itunes.apple.com/search?media=music&entity=song&limit=25&country=IT&term=" + encodeURIComponent(term)))?.results
+      ?.map(x => ({ album: x.collectionName, track: x.trackName, preview: x.previewUrl, link: x.trackViewUrl })) },
+  { name: "Deezer", search: async term => (await jsonp("https://api.deezer.com/search?output=jsonp&limit=50&q=" + encodeURIComponent(term)))?.data
+      ?.map(x => ({ album: x.album?.title, track: x.title, preview: x.preview, link: x.link })) }
+];
 const plain = t => String(t || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
 async function wrappedMusic(w) {
   const top = w.rated[0] || w.all[0];
@@ -1545,22 +1553,25 @@ async function wrappedMusic(w) {
     titles.unshift(d.name || d.title, d.original_name || d.original_title);
   } catch (e) {}
   let song, answered = false;
-  for (const title of new Set(titles.filter(t => plain(t)))) {
-    const songs = await itunes(title + " soundtrack");
-    if (wrap !== w) return;
-    if (!songs) continue;
-    answered = true;
-    const t = plain(title);
-    // solo colonne sonore col titolo nel nome dell'album, per non mettere un brano a caso
-    song = songs.find(x => {
-      const album = " " + plain(x.collectionName) + " ";
-      return x.previewUrl && (t.length < 6 ? album.startsWith(" " + t + " ") : album.includes(" " + t + " ")) && /soundtrack|series|music from|motion picture|score|colonna/i.test(x.collectionName);
-    });
+  for (const source of SOURCES) {
+    for (const title of new Set(titles.filter(t => plain(t)))) {
+      const songs = await source.search(title + " soundtrack");
+      if (wrap !== w) return;
+      if (!songs) break;
+      answered = true;
+      const t = plain(title);
+      // solo colonne sonore col titolo nel nome dell'album, per non mettere un brano a caso
+      song = songs.find(x => {
+        const album = " " + plain(x.album) + " ";
+        return x.preview && (t.length < 6 ? album.startsWith(" " + t + " ") : album.includes(" " + t + " ")) && /soundtrack|series|music from|motion picture|score|colonna/i.test(x.album);
+      });
+      if (song) { song.from = source.name; break; }
+    }
     if (song) break;
   }
   if (!song) { w.music = answered ? "none" : "error"; return paintSound(); }
   w.song = song; w.music = "ok";
-  player.src = song.previewUrl;
+  player.src = song.preview;
   player.play().catch(() => {}).finally(() => { if (wrap === w) paintSound(); });
   paintSound();
 }
@@ -1571,10 +1582,10 @@ function paintSound() {
   const { music, song, show } = wrap;
   button.hidden = music === "search" || music === "none";
   button.textContent = music === "error" ? "↻ Riprova musica" : player.paused ? "🔈 Attiva musica" : "🔊 Musica";
-  line.innerHTML = music === "ok" ? `♪ ${esc(song.trackName)} · da ${esc(show)} · anteprima di <a href="${esc(song.trackViewUrl)}" target="_blank" rel="noopener">Apple Music</a>`
+  line.innerHTML = music === "ok" ? `♪ ${esc(song.track)} · da ${esc(show)} · anteprima di <a href="${esc(song.link)}" target="_blank" rel="noopener">${song.from}</a>`
     : music === "search" ? `♪ Cerco la colonna sonora di ${esc(show)}…`
     : music === "none" ? `Nessuna colonna sonora trovata per ${esc(show)}.`
-    : "La ricerca della musica di Apple non risponde.";
+    : "Apple e Deezer non rispondono.";
 }
 function toggleSound() { if (wrap.music === "error") { unlockAudio(); wrappedMusic(wrap); } else if (player.paused) player.play().then(paintSound).catch(() => {}); else { player.pause(); paintSound(); } }
 document.addEventListener("visibilitychange", () => { if (document.hidden) player.pause(); });
