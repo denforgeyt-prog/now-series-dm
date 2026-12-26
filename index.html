@@ -254,6 +254,22 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 .wbody>.poster{animation:wflip 1.1s .4s cubic-bezier(.2,.9,.3,1.2) both;box-shadow:0 30px 70px #000a}
 .wlist li{animation:wslide .6s cubic-bezier(.2,1.2,.3,1) both}
 .wlist li:nth-child(1){animation-delay:1.1s}.wlist li:nth-child(2){animation-delay:.9s}.wlist li:nth-child(3){animation-delay:.7s}.wlist li:nth-child(4){animation-delay:.5s}.wlist li:nth-child(5){animation-delay:.3s}
+.wbody h2,.wbody>.wbig{background:linear-gradient(105deg,#fff 0%,#b9c2d0 18%,#fff 30%,#ff9ae0 42%,#8be9ff 54%,#fff 66%,#8d97a8 80%,#fff 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 6px 18px #0007);padding:0 4px}
+.wbody>h2{animation:wpop .8s .15s cubic-bezier(.2,1.5,.4,1) both,wshine 4s linear infinite}
+.wbody>.wbig{animation:wpop 1s .2s cubic-bezier(.2,1.6,.4,1) both,wshine 3s linear infinite;line-height:1.1}
+.wrays{position:absolute;left:50%;top:50%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(#ffffff17 0 7deg,transparent 7deg 22deg);animation:wspin 40s linear infinite;-webkit-mask:radial-gradient(#000,transparent 55%);mask:radial-gradient(#000,transparent 55%)}
+.wfx u{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 12px 3px #fff9;animation:wtwinkle 2s ease-in-out infinite}
+#wrapped .btn.primary{background:linear-gradient(105deg,#fff,#c5ccd8 25%,#fff 45%,#aeb7c6 70%,#fff);background-size:250% 100%;animation:wshine 3s linear infinite;box-shadow:0 8px 28px #0006}
+.wwall{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.wwall img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:12px;box-shadow:0 12px 30px #0008;animation:wflip .9s both,wfloat 3s 1s ease-in-out infinite alternate}
+.wtop{display:flex;justify-content:space-between;align-items:center;margin-top:12px;min-height:34px}
+.wtop .wclose{margin:0 0 0 auto}
+.wsound{font-weight:700;font-size:13px;background:#0006;border-radius:20px;padding:8px 13px}
+.wsong{font-size:12px;text-align:center;margin:8px 0 0;opacity:.85}.wsong a{color:#fff}
+@keyframes wshine{from{background-position:250% 0}to{background-position:0 0}}
+@keyframes wspin{to{transform:rotate(360deg)}}
+@keyframes wtwinkle{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1.4)}}
+@keyframes wfloat{from{transform:translateY(-5px) rotate(-1.5deg)}to{transform:translateY(6px) rotate(1.5deg)}}
 @keyframes wfill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes wdrift{from{transform:translate(0,0) scale(.85)}to{transform:translate(22vmin,16vmin) scale(1.25)}}
 @keyframes wrise{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}
@@ -261,7 +277,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
 @keyframes wflip{from{opacity:0;transform:perspective(800px) rotateY(100deg) scale(.7)}to{opacity:1;transform:none}}
 @keyframes wslide{from{opacity:0;transform:translateX(80px)}to{opacity:1;transform:none}}
 @keyframes wfall{to{transform:translate(30px,105vh) rotate(760deg)}}
-@media(prefers-reduced-motion:reduce){#wrapped .wbody *,.wfx b{animation:none!important}.wfx s{display:none}}
+@media(prefers-reduced-motion:reduce){#wrapped .wbody *,#wrapped .btn,.wfx *{animation:none!important}.wfx s,.wfx u{display:none}}
 .wclose{align-self:flex-end;margin-top:12px;font-weight:700}
 .wbody{flex:1;width:100%;max-width:420px;margin:auto;display:flex;flex-direction:column;justify-content:center;text-align:center}
 .wbody>*{animation:up .5s ease both}
@@ -1454,44 +1470,110 @@ function wrappedSlides() {
     slides.push(`<p>Il tuo voto medio</p><div class="wbig">${avg}</div><p>su ${plural(rated.length, "recensione", "recensioni")}</p>`);
     slides.push(`<h2>La tua top ${Math.min(5, rated.length)}</h2>` + wList(rated.slice(0, 5).map(x => [x, stars(x.rev)])));
   }
+  if (all.length >= 3) slides.push(`<h2>La tua collezione</h2><div class="wwall">${all.slice(-9).reverse().map((x, n) => `<img src="${img(x.poster, "w185")}" alt="" style="animation-delay:${n * .12}s,${1 + n * .2}s">`).join("")}</div>`);
+  const dated = all.filter(x => +x.year).sort((a, b) => a.year - b.year);
+  if (dated.length > 1) slides.push(`<p>Viaggi nel tempo dal</p><div class="wbig" data-still>${dated[0].year}</div><p>con ${esc(dated[0].name)}</p><p>fino al ${dated.at(-1).year} con ${esc(dated.at(-1).name)}</p>`);
+  const todo = Object.keys(db.watch).length, doing = Object.keys(db.progress).length;
+  if (todo || doing) slides.push(`<p>E non è finita</p><div class="wbig">${todo + doing}</div><h2>ti aspettano</h2><p>${todo} da guardare · ${doing} in corso</p>`);
   const p = PROFILES[genres.find(([g]) => PROFILES[g])?.[0]];
   if (p) slides.push(`<p>Il tuo profilo da spettatore</p><h2>${p[0]}</h2><p>${p[1]}</p>`);
   const summary = `Il mio Wrapped su Now Series TV DM: ${plural(all.length, "titolo visto", "titoli visti")}` +
     (genres.length ? `, genere preferito ${genres[0][1]}` : "") + (rated.length ? `, al primo posto ${rated[0].name}` : "") + ".";
   slides.push(`<h2>E questo è tutto, per ora</h2><p>${esc(summary)}</p>${rated.length ? "" : "<p>Scrivi qualche recensione per avere voto medio e top 5.</p>"}<button class="btn primary" data-act="wShare">Condividi con gli amici</button>`);
-  return { slides, rated, summary, i: 0 };
+  return { slides, rated, all, summary, i: 0, song: null };
 }
 function openWrapped() {
   if (!Object.keys(db.seen).length) return toast("Segna almeno un titolo come visto per avere il Wrapped.");
   const w = wrap = wrappedSlides();
   renderWrapped(); $("wrapped").classList.add("show");
-  wrappedHot(w);
+  unlockAudio();
+  wrappedExtras(w);
+  wrappedMusic(w);
 }
-// la serie che hai amato più del pubblico: serve il voto TMDB, lo chiedo dopo aver aperto
-async function wrappedHot(w) {
-  const found = (await Promise.all(w.rated.slice(0, 20).map(async x => {
-    try {
-      const d = await tmdb((x.id < 0 ? "/movie/" : "/tv/") + Math.abs(x.id));
-      return d.vote_average ? { x, pub: d.vote_average / 2, gap: x.rev - d.vote_average / 2 } : null;
-    } catch (e) { return null; }
-  }))).filter(Boolean).sort((a, b) => b.gap - a.gap)[0];
-  if (wrap !== w || !found || found.gap < .5) return;
+// ore, attore ricorrente e "tu contro tutti" arrivano da TMDB dopo l'apertura
+async function wrappedExtras(w) {
+  const list = [...w.rated, ...w.all.filter(x => !x.rev)].slice(0, 40);
+  const info = (await Promise.all(list.map(async x => {
+    try { return { x, d: await tmdb((x.id < 0 ? "/movie/" : "/tv/") + Math.abs(x.id), { append_to_response: "credits" }) }; }
+    catch (e) { return null; }
+  }))).filter(Boolean);
+  if (wrap !== w) return;
+  const extra = [], actors = {};
+  let minutes = 0;
+  info.forEach(({ x, d }) => {
+    minutes += x.id < 0 ? d.runtime || 0 : (d.number_of_episodes || 0) * (d.episode_run_time?.[0] || d.last_episode_to_air?.runtime || 0);
+    (d.credits?.cast || []).slice(0, 10).forEach(c => (actors[c.id] ||= { name: c.name, pic: c.profile_path, in: new Set() }).in.add(x.name));
+  });
+  const hours = Math.round(minutes / 60);
+  if (hours) extra.push(`<p>Davanti allo schermo, circa</p><div class="wbig">${hours}</div><h2>${hours === 1 ? "ora" : "ore"}</h2><p>Stima contando tutti gli episodi${list.length < w.all.length ? ` di ${list.length} titoli` : ""}.</p>`);
+  const face = Object.values(actors).filter(a => a.in.size > 1).sort((a, b) => b.in.size - a.in.size)[0];
+  if (face) extra.push(`<p>Il volto che ritorna</p><h2>${esc(face.name)}</h2>${face.pic ? `<img class="poster" style="max-width:190px;margin:auto" src="${img(face.pic)}" alt="">` : ""}<p>In ${face.in.size} tuoi titoli: ${esc([...face.in].slice(0, 3).join(", "))}</p>`);
+  const hot = info.filter(({ x, d }) => x.rev && d.vote_average).map(({ x, d }) => ({ x, pub: d.vote_average / 2, gap: x.rev - d.vote_average / 2 })).sort((a, b) => b.gap - a.gap)[0];
+  if (hot && hot.gap >= .5) extra.push(`<p>Tu contro tutti</p><h2>${esc(hot.x.name)}</h2><img class="poster" style="max-width:190px;margin:auto" src="${img(hot.x.poster)}" alt=""><p>Tu: ${hot.x.rev} su 5 · Pubblico TMDB: ${hot.pub.toFixed(1).replace(".", ",")} su 5</p>`);
+  if (!extra.length) return;
   const at = w.slides.length - 1;
-  w.slides.splice(at, 0, `<p>Tu contro tutti</p><h2>${esc(found.x.name)}</h2><img class="poster" style="max-width:190px;margin:auto" src="${img(found.x.poster)}" alt=""><p>Tu: ${found.x.rev} su 5 · Pubblico TMDB: ${found.pub.toFixed(1).replace(".", ",")} su 5</p>`);
-  if (w.i >= at) w.i++;
-  if (w.i === at + 1) return renderWrapped();
-  $("wrapped").querySelector(".wbars").insertAdjacentHTML("beforeend", "<i></i>");
+  w.slides.splice(at, 0, ...extra);
+  if (w.i >= at) w.i += extra.length;
+  if (w.i === at + extra.length) return renderWrapped();
+  $("wrapped").querySelector(".wbars").insertAdjacentHTML("beforeend", "<i></i>".repeat(extra.length));
 }
+
+/* Musica: anteprima ufficiale di 30 secondi di Apple, dalla colonna sonora del tuo primo in classifica */
+const player = new Audio(); player.loop = true;
+const SILENCE = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==";
+// su iPhone l'audio va avviato dentro il tocco, anche se la canzone arriva dopo
+function unlockAudio() { player.src = SILENCE; player.play().catch(() => {}); }
+function itunes(term) {
+  return new Promise(done => {
+    const name = "itunes" + Date.now() + Math.floor(Math.random() * 1000), tag = document.createElement("script");
+    const end = list => { clearTimeout(timer); window[name] = () => {}; tag.remove(); done(list); };
+    const timer = setTimeout(() => end([]), 7000);
+    window[name] = j => end(j.results || []);
+    tag.onerror = () => end([]);
+    tag.src = "https://itunes.apple.com/search?media=music&entity=song&limit=25&country=IT&callback=" + name + "&term=" + encodeURIComponent(term);
+    document.head.appendChild(tag);
+  });
+}
+const plain = t => String(t || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
+async function wrappedMusic(w) {
+  const top = w.rated[0] || w.all[0];
+  let title = top.name;
+  try {
+    const d = await tmdb((top.id < 0 ? "/movie/" : "/tv/") + Math.abs(top.id), { language: "en-US" });
+    title = d.name || d.title || title;
+  } catch (e) {}
+  const songs = await itunes(title + " soundtrack");
+  // solo album che iniziano col titolo e sono colonne sonore, per non mettere una canzone a caso
+  const song = songs.find(x => x.previewUrl && (plain(x.collectionName) + " ").startsWith(plain(title) + " ") && /soundtrack|series|music from|score|colonna/i.test(x.collectionName));
+  if (wrap !== w || !song) return;
+  w.song = { ...song, show: top.name };
+  player.src = song.previewUrl;
+  player.play().catch(() => {}).finally(() => { if (wrap === w) paintSound(); });
+  paintSound();
+}
+function paintSound() {
+  const song = wrap?.song, button = $("wrapped").querySelector(".wsound"), line = $("wrapped").querySelector(".wsong");
+  if (!song || !button) return;
+  button.hidden = false;
+  button.textContent = player.paused ? "🔈 Attiva musica" : "🔊 Musica";
+  line.innerHTML = `♪ ${esc(song.trackName)} · da ${esc(song.show)} · anteprima di <a href="${esc(song.trackViewUrl)}" target="_blank" rel="noopener">Apple Music</a>`;
+}
+function toggleSound() { if (player.paused) player.play().then(paintSound).catch(() => {}); else { player.pause(); paintSound(); } }
+document.addEventListener("visibilitychange", () => { if (document.hidden) player.pause(); });
+
 function renderWrapped() {
   const { slides, i } = wrap, last = i === slides.length - 1, box = $("wrapped");
   const colors = WBLOBS[i % WBLOBS.length];
   box.style.background = WCOLORS[i % WCOLORS.length];
   const confetti = last ? Array.from({ length: 70 }, (_, n) => `<s style="left:${Math.random() * 100}%;background:${colors[n % 3]};animation-duration:${2.5 + Math.random() * 2.5}s;animation-delay:${Math.random() * 1.5}s"></s>`).join("") : "";
-  box.innerHTML = `<div class="wfx">${colors.map(c => `<b style="background:${c}"></b>`).join("")}${confetti}</div>
+  const sparks = Array.from({ length: 14 }, () => `<u style="left:${Math.random() * 100}%;top:${Math.random() * 100}%;animation-delay:${Math.random() * 2}s"></u>`).join("");
+  box.innerHTML = `<div class="wfx"><div class="wrays"></div>${sparks}${colors.map(c => `<b style="background:${c}"></b>`).join("")}${confetti}</div>
     <div class="wbars">${slides.map((_, n) => `<i class="${n < i || (n === i && (last || calm())) ? "on" : n === i ? "now" : ""}"></i>`).join("")}</div>
-    <button class="wclose" data-act="wClose">Chiudi ✕</button><div class="wbody">${slides[i]}</div>
+    <div class="wtop"><button class="wsound" data-act="wSound" hidden></button><button class="wclose" data-act="wClose">Chiudi ✕</button></div><div class="wbody">${slides[i]}</div>
     <div class="row wnav">${i ? '<button class="btn" data-act="wPrev">Indietro</button>' : ""}${last ? "" : '<button class="btn primary" data-act="wNext">Avanti</button>'}</div>`;
-  box.querySelectorAll(".wbig").forEach(countUp);
+  box.insertAdjacentHTML("beforeend", '<p class="wsong"></p>');
+  paintSound();
+  box.querySelectorAll(".wbig:not([data-still])").forEach(countUp);
 }
 // stile storie: finita la barra passa avanti, tenendo premuto si ferma, un tocco cambia schermata
 $("wrapped").addEventListener("animationend", e => { if (wrap && e.animationName === "wfill") { wrap.i++; renderWrapped(); } });
@@ -1499,11 +1581,11 @@ let wDown = 0;
 $("wrapped").addEventListener("pointerdown", () => { wDown = Date.now(); $("wrapped").classList.add("hold"); });
 ["pointerup", "pointercancel", "pointerleave"].forEach(t => $("wrapped").addEventListener(t, () => $("wrapped").classList.remove("hold")));
 $("wrapped").addEventListener("click", e => {
-  if (!wrap || e.target.closest("button") || Date.now() - wDown > 350) return;
+  if (!wrap || e.target.closest("button,a") || Date.now() - wDown > 350) return;
   const next = wrap.i + (e.clientX < innerWidth / 3 ? -1 : 1);
   if (next >= 0 && next < wrap.slides.length) { wrap.i = next; renderWrapped(); }
 });
-function closeWrapped() { wrap = null; $("wrapped").classList.remove("show"); $("wrapped").innerHTML = ""; }
+function closeWrapped() { wrap = null; player.pause(); $("wrapped").classList.remove("show"); $("wrapped").innerHTML = ""; }
 async function shareWrapped() {
   try {
     if (navigator.share) await navigator.share({ text: wrap.summary });
@@ -1687,6 +1769,7 @@ document.addEventListener("click", e => {
   if (act === "wPrev") { wrap.i--; renderWrapped(); }
   if (act === "wClose") closeWrapped();
   if (act === "wShare") shareWrapped();
+  if (act === "wSound") toggleSound();
   if (act === "pushOn") pushOn();
   if (act === "pushOff") pushOff();
   if (act === "duel") chooseDuel(+v);
