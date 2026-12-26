@@ -344,7 +344,7 @@ button.play{width:100%;border:0;background:#fff;color:#000}
     <div class="sub" id="trash"><p class="muted">Hai 24 ore per recuperare i titoli scartati.</p><div id="trashList"></div></div>
   </section>
   <footer>
-    Now Series TV DM · versione 7<br><b>CEO: Denis Maggiora</b><br>
+    Now Series TV DM · versione 8<br><b>CEO: Denis Maggiora</b><br>
     Dati e immagini: TMDB. Disponibilità streaming: JustWatch. Voti: IMDb e Rotten Tomatoes tramite OMDb.<br>
     Questo prodotto usa l'API di TMDB ma non è approvato né certificato da TMDB.
   </footer>
@@ -1462,7 +1462,7 @@ function wrappedSlides() {
   const count = {};
   all.forEach(x => new Set((x.genres || []).map(g => FILM_GENRE[g] || g)).forEach(g => count[g] = (count[g] || 0) + 1));
   const genres = GENRES.filter(([g]) => count[g]).sort((a, b) => count[b[0]] - count[a[0]]);
-  const slides = [`<p>Now Series TV DM · versione 7</p><h2>${esc(db.user || "Ciao")}, ecco il tuo Wrapped finora</h2>`,
+  const slides = [`<p>Now Series TV DM · versione 8</p><h2>${esc(db.user || "Ciao")}, ecco il tuo Wrapped finora</h2>`,
     `<p>Hai visto</p><div class="wbig">${all.length}</div><h2>${all.length === 1 ? "titolo" : "titoli"}</h2><p>${plural(tv, "serie", "serie")} · ${plural(films, "film", "film")}</p>${thisYear ? `<p>Segnati nel ${year}: ${thisYear}</p>` : ""}`];
   if (genres.length) slides.push(`<p>Il tuo genere è</p><h2>${genres[0][1]}</h2>${genres.slice(0, 3).map(([g, l]) => `<p>${l}: ${plural(count[g], "titolo", "titoli")}</p>`).join("")}`);
   if (rated.length) {
@@ -1543,6 +1543,21 @@ const SOURCES = [
       ?.map(x => ({ album: x.album?.title, track: x.title, preview: x.preview, link: x.link, artist: x.artist?.name })) }
 ];
 const plain = t => String(t || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
+// il brano che fa riconoscere subito il titolo: [brano, autore]
+const THEMES = {
+  "dexter": ["Dexter Main Title", "Rolfe Kent"], "better call saul": ["Better Call Saul Main Title", "Little Barrie"],
+  "breaking bad": ["Breaking Bad Main Title", "Dave Porter"], "game of thrones": ["Main Title", "Ramin Djawadi"],
+  "house of the dragon": ["Main Title", "Ramin Djawadi"], "prison break": ["Prison Break", "Ramin Djawadi"],
+  "stranger things": ["Stranger Things", "Kyle Dixon"], "peaky blinders": ["Red Right Hand", "Nick Cave"],
+  "friends": ["I'll Be There for You", "Rembrandts"], "money heist": ["My Life Is Going On", "Cecilia Krull"],
+  "la casa de papel": ["My Life Is Going On", "Cecilia Krull"], "narcos": ["Tuyo", "Rodrigo Amarante"],
+  "suits": ["Greenback Boogie", "Ima Robot"], "dark": ["Goodbye", "Apparat"], "vikings": ["If I Had a Heart", "Fever Ray"],
+  "the walking dead": ["The Walking Dead", "Bear McCreary"], "the sopranos": ["Woke Up This Morning", "Alabama 3"],
+  "house of cards": ["House of Cards Main Title", "Jeff Beal"], "squid game": ["Way Back Then", "Jung Jae"],
+  "the witcher": ["Toss a Coin to Your Witcher", "Sonya Belousova"], "the mandalorian": ["The Mandalorian", "Ludwig"],
+  "the office": ["The Office", "Scrubbers"], "inception": ["Time", "Hans Zimmer"], "interstellar": ["Cornfield Chase", "Hans Zimmer"],
+  "titanic": ["My Heart Will Go On", "Dion"], "pirates of the caribbean the curse of the black pearl": ["He's a Pirate", "Badelt"]
+};
 async function wrappedMusic(w) {
   const top = w.rated[0] || w.all[0];
   w.show = top.name; w.song = null; w.music = "search"; paintSound();
@@ -1552,31 +1567,41 @@ async function wrappedMusic(w) {
     const d = await tmdb((top.id < 0 ? "/movie/" : "/tv/") + Math.abs(top.id), { language: "en-US" });
     titles.unshift(d.name || d.title, d.original_name || d.original_title);
   } catch (e) {}
-  const found = [], seenTracks = new Set();
-  let answered = false;
+  let song, answered = false;
   // niente cover, tributi, karaoke e simili
   const fake = /tribute|cover|karaoke|inspired|lullab|ninna|8 bit|ringtone|suoneria|remix|piano version|performed by|made famous|workout|lofi|lo fi/;
+  const real = x => x.preview && !fake.test([x.album, x.track, x.artist].map(plain).join(" "));
+  const theme = titles.map(t => THEMES[plain(t)]).find(Boolean);
   for (const source of SOURCES) {
-    for (const title of new Set(titles.filter(t => plain(t)))) {
-      const songs = await source.search(title + " soundtrack");
+    // prima il brano simbolo, se lo conosco
+    if (theme) {
+      const songs = await source.search(theme.join(" "));
       if (wrap !== w) return;
-      if (!songs) break;
+      if (!songs) continue;
       answered = true;
-      const t = plain(title);
-      songs.forEach(x => {
-        const album = plain(x.album);
-        // l'album deve iniziare col titolo, oppure essere "Music from <titolo>" e simili
-        const named = (album + " ").startsWith(t + " ") || new RegExp("(music from|soundtrack from|score from)( the)?( netflix| original)?( series| film)? " + t + "( |$)").test(album);
-        const key = plain(x.track);
-        if (!x.preview || !named || !/soundtrack|series|music from|motion picture|score|colonna/.test(album) || fake.test(album + " " + plain(x.track) + " " + plain(x.artist)) || seenTracks.has(key)) return;
-        seenTracks.add(key); found.push({ ...x, from: source.name });
-      });
-      if (found.length) break;
+      const hits = songs.filter(x => real(x) && plain(x.artist).includes(plain(theme[1])) && (" " + plain(x.track) + " ").includes(" " + plain(theme[0]) + " "));
+      song = hits.find(x => plain(x.track) === plain(theme[0])) || hits[0];
     }
-    if (found.length) break;
+    // altrimenti la sigla dentro la colonna sonora ufficiale
+    for (const title of song ? [] : new Set(titles.filter(t => plain(t)))) {
+      const t = plain(title), found = [];
+      for (const extra of [" main theme", " soundtrack"]) {
+        const songs = await source.search(title + extra);
+        if (wrap !== w) return;
+        if (!songs) break;
+        answered = true;
+        found.push(...songs.filter(x => {
+          const album = plain(x.album);
+          // l'album deve iniziare col titolo, oppure essere "Music from <titolo>" e simili
+          const named = (album + " ").startsWith(t + " ") || new RegExp("(music from|soundtrack from|score from)( the)?( netflix| original)?( series| film)? " + t + "( |$)").test(album);
+          return real(x) && named && /soundtrack|series|music from|motion picture|score|theme|colonna/.test(album);
+        }));
+      }
+      song = found.find(x => /main title|main theme|opening|theme|sigla/.test(plain(x.track))) || found[0];
+      if (song) break;
+    }
+    if (song) { song = { ...song, from: source.name }; break; }
   }
-  const song = found[0];
-  w.songs = found;
   if (!song) { w.music = answered ? "none" : "error"; return paintSound(); }
   w.song = song; w.music = "ok";
   player.src = song.preview;
@@ -1590,16 +1615,10 @@ function paintSound() {
   const { music, song, show } = wrap;
   button.hidden = music === "search" || music === "none";
   button.textContent = music === "error" ? "↻ Riprova musica" : player.paused ? "🔈 Attiva musica" : "🔊 Musica";
-  line.innerHTML = music === "ok" ? `♪ ${esc(song.track)} · ${esc(song.artist || "")} · da ${esc(show)} · anteprima di <a href="${esc(song.link)}" target="_blank" rel="noopener">${song.from}</a>${wrap.songs.length > 1 ? ' <button class="wsound" data-act="wSkip">⏭ Cambia brano</button>' : ""}`
+  line.innerHTML = music === "ok" ? `♪ ${esc(song.track)} · ${esc(song.artist || "")} · da ${esc(show)} · anteprima di <a href="${esc(song.link)}" target="_blank" rel="noopener">${song.from}</a>`
     : music === "search" ? `♪ Cerco la colonna sonora di ${esc(show)}…`
     : music === "none" ? `Nessuna colonna sonora trovata per ${esc(show)}.`
     : "Apple e Deezer non rispondono.";
-}
-function nextSong() {
-  wrap.song = wrap.songs[(wrap.songs.indexOf(wrap.song) + 1) % wrap.songs.length];
-  player.src = wrap.song.preview;
-  player.play().then(paintSound).catch(() => paintSound());
-  paintSound();
 }
 function toggleSound() { if (wrap.music === "error") { unlockAudio(); wrappedMusic(wrap); } else if (player.paused) player.play().then(paintSound).catch(() => {}); else { player.pause(); paintSound(); } }
 document.addEventListener("visibilitychange", () => { if (document.hidden) player.pause(); });
@@ -1813,7 +1832,6 @@ document.addEventListener("click", e => {
   if (act === "wClose") closeWrapped();
   if (act === "wShare") shareWrapped();
   if (act === "wSound") toggleSound();
-  if (act === "wSkip") nextSong();
   if (act === "pushOn") pushOn();
   if (act === "pushOff") pushOff();
   if (act === "duel") chooseDuel(+v);
