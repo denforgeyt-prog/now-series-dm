@@ -44,6 +44,8 @@ h3{font-size:19px;margin:28px 0 12px}
 .seg{display:flex;background:var(--card);border-radius:12px;padding:3px;margin:12px 0}
 .seg button{flex:1;padding:9px;border-radius:10px;font-size:13px;font-weight:600;color:var(--muted)}
 .seg button.on{background:#38383c;color:#fff}
+.seg[data-seg]{overflow-x:auto;scrollbar-width:none}.seg[data-seg]::-webkit-scrollbar{display:none}
+.seg[data-seg] button{flex:1 0 auto;white-space:nowrap;padding:9px 12px}
 input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px;outline:none;font-size:16px;margin:5px 0}
 .wheel{margin:8px auto;max-width:290px;text-align:center}
 .wheel img{box-shadow:0 24px 60px #000,0 0 50px #ffffff14;border-radius:24px}
@@ -1841,8 +1843,10 @@ function renderSegments() {
   $("q").placeholder = catKind() === "movie" ? "Cerca un film" : "Cerca una serie";
   document.querySelectorAll("[data-seg]").forEach(el => {
     const name = el.dataset.seg;
+    const x = el.scrollLeft;
     el.innerHTML = [["all", name === "catalog" && catKind() === "movie" ? "Tutti" : "Tutte"], ...myPlats().map(k => [k, PLAT[k][1]])]
       .map(([v, l]) => `<button class="${lists[name].filter === v ? "on" : ""}" data-filter="${v}" data-list="${name}">${l}</button>`).join("");
+    el.scrollLeft = x;
   });
 }
 
