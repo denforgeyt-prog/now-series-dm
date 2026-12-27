@@ -327,6 +327,8 @@ html,body{touch-action:pan-x pan-y}
   </section>
   <section class="page" id="catalog">
     <h1>Catalogo</h1>
+    <p class="muted">Cosa vuoi cercare?</p>
+    <div class="seg" id="catKind"></div>
     <input id="q" type="search" placeholder="Cerca una serie">
     <div class="seg" data-seg="catalog"></div>
     <div class="grid" id="catGrid"></div>
@@ -580,7 +582,8 @@ function toast(t) {
 /* ---------- API ---------- */
 const cache = new Map();
 const PLAT = { netflix: [8, "Netflix", /netflix/, "https://www.netflix.com/search?q="], disney: [337, "Disney+", /disney/, "https://www.disneyplus.com/search"],
-  prime: [119, "Prime Video", /prime video/, "https://www.primevideo.com/search?phrase="], now: [39, "NOW", /^now( ?tv)?\b/, "https://www.nowtv.it/"], max: [1899, "HBO Max", /max/, "https://www.hbomax.com/"] };
+  prime: [119, "Prime Video", /prime video/, "https://www.primevideo.com/search?phrase="], now: [39, "NOW", /^now( ?tv)?\b/, "https://www.nowtv.it/"], max: [1899, "HBO Max", /max/, "https://www.hbomax.com/"],
+  paramount: [531, "Paramount+", /^paramount(\+| plus)(?!.*channel)/, "https://www.paramountplus.com/it/"] };
 const myPlats = () => { const l = String(db.profile?.plat || "netflix,disney").split(",").filter(k => PLAT[k]); return l.length ? l : ["netflix", "disney"]; };
 const myType = () => db.profile?.tipo || "tv";
 const asMovie = m => ({ ...m, id: -Math.abs(m.id), name: m.title, original_name: m.original_title, first_air_date: m.release_date });
@@ -944,7 +947,7 @@ async function loadCatalog(reset) {
   try {
     let res, more;
     if (q.length >= 2) {
-      const j = await both(myType(), t => tmdb("/search/" + t, { query: q, page }));
+      const j = await tmdb("/search/" + catKind(), { query: q, page });
       const checked = await Promise.all(j.results.map(async s => {
         const p = platforms(await tmdb("/tv/" + s.id + "/watch/providers"));
         const ok = st.filter === "all" ? onMine(p) : p.includes(PLAT[st.filter][1]);
@@ -952,7 +955,7 @@ async function loadCatalog(reset) {
       }));
       res = checked.filter(Boolean); more = page < j.total_pages;
     } else {
-      const j = await discover(st.filter, page);
+      const j = await discover(st.filter, page, {}, catKind());
       res = j.results; more = page < Math.min(j.total_pages, 500);
     }
     if (token !== st.token || page !== st.page + 1) return;
@@ -1831,10 +1834,14 @@ function refreshPage(reset) {
   if (pageNow === "catalog" && (reset || !lists.catalog.page)) loadCatalog(true);
   if (pageNow === "discover") { if (reset) lists.top.page = 0; if (reset && discoverTab === "top") $("topList").innerHTML = ""; renderDiscover(); }
 }
+const catKind = () => lists.catalog.kind || (myType() === "movie" ? "movie" : "tv");
 function renderSegments() {
+  $("catKind").innerHTML = [["movie", "Film"], ["tv", "Serie TV"]]
+    .map(([v, l]) => `<button class="${catKind() === v ? "on" : ""}" aria-pressed="${catKind() === v}" data-act="catKind" data-v="${v}">${l}</button>`).join("");
+  $("q").placeholder = catKind() === "movie" ? "Cerca un film" : "Cerca una serie";
   document.querySelectorAll("[data-seg]").forEach(el => {
     const name = el.dataset.seg;
-    el.innerHTML = [["all", "Tutte"], ...myPlats().map(k => [k, PLAT[k][1]])]
+    el.innerHTML = [["all", name === "catalog" && catKind() === "movie" ? "Tutti" : "Tutte"], ...myPlats().map(k => [k, PLAT[k][1]])]
       .map(([v, l]) => `<button class="${lists[name].filter === v ? "on" : ""}" data-filter="${v}" data-list="${name}">${l}</button>`).join("");
   });
 }
@@ -1846,6 +1853,7 @@ document.addEventListener("click", e => {
   if (page) { closeSheet(); goPage(page); refreshPage(); window.scrollTo(0, 0); return; }
   if (filter) { lists[list].filter = filter; renderSegments(); list === "catalog" ? loadCatalog(true) : loadTop(true); return; }
   if (!act) return openShow(id);
+  if (act === "catKind") { lists.catalog.kind = v; renderSegments(); loadCatalog(true); return; }
   if (act === "close") { closeSheet(); refreshPage(); }
   if (act === "settings") openSettings();
   if (act === "spin" || act === "next") spin();
@@ -1915,7 +1923,7 @@ function renderPrefs() {
 function setPref(k, v) {
   db.profile = { ...db.profile, [k]: v }; save();
   if (mood !== "any" && mood !== "short") mood = "any";
-  picked = null; shownNow.clear(); lists.catalog.page = lists.top.page = 0; lists.catalog.filter = lists.top.filter = "all";
+  picked = null; shownNow.clear(); lists.catalog.kind = null; lists.catalog.page = lists.top.page = 0; lists.catalog.filter = lists.top.filter = "all";
   renderSegments(); renderMoods(); renderRoulette();
 }
 
